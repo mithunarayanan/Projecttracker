@@ -1,0 +1,1731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facilio Implementation Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    /* Facilio brand palette */
+    --navy: #0E1B3A;          /* deep brand navy used on facilio.com header / dark surfaces */
+    --navy-2: #1A2B5F;         /* secondary navy for gradient */
+    --brand: #2D6CDF;          /* Facilio bright blue accent */
+    --brand-2: #1A4FBA;        /* darker hover brand blue */
+    --brand-soft: #E8F0FE;     /* light brand-blue tint for surfaces */
+    --gold: #2D6CDF;           /* legacy alias -> redirected to brand blue */
+    --bg: #F4F6FB;             /* cool off-white app background */
+    --card: #ffffff;
+    --muted: #64748B;          /* slate-500 */
+    --line: #E2E8F0;           /* slate-200 */
+    --text: #0F172A;           /* slate-900 */
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --info: #2D6CDF;
+    --neutral: #94A3B8;
+    --shadow: 0 1px 2px rgba(15,23,42,0.06), 0 1px 3px rgba(15,23,42,0.04);
+    --shadow-lg: 0 10px 25px rgba(15,23,42,0.08), 0 2px 6px rgba(15,23,42,0.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+
+  /* Header */
+  .topbar {
+    background: #FFFFFF;
+    color: var(--text); padding: 14px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .brand-mark {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+    display:flex; align-items:center; justify-content:center;
+    color: #fff; font-weight: 800; font-size: 16px; letter-spacing: 0.5px;
+    box-shadow: 0 4px 12px rgba(45,108,223,0.30);
+  }
+  .brand-text h1 { margin:0; font-size: 16px; letter-spacing:-0.01em; font-weight: 700; color: var(--navy); }
+  .brand-text p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .top-actions { display:flex; gap:8px; align-items:center; }
+  .btn {
+    background: #fff; color: var(--text);
+    border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    display:inline-flex; align-items:center; gap:6px;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #F8FAFF; border-color: var(--brand); color: var(--brand); }
+  .btn.ghost { background: var(--brand-soft); color: var(--brand); border: 1px solid transparent; }
+  .btn.ghost:hover { background: #DCE7FC; color: var(--brand-2); border-color: transparent; }
+  .btn.primary { background: var(--brand); color: white; border-color: var(--brand); box-shadow: 0 1px 2px rgba(45,108,223,0.30); }
+  .btn.primary:hover { background: var(--brand-2); border-color: var(--brand-2); color: white; }
+  .btn.secondary { background: #F1F5F9; color: var(--text); border-color: var(--line); }
+  .btn.secondary:hover { background: #E2E8F0; color: var(--text); border-color: var(--line); }
+  .btn.danger { background: #fff; color: #B91C1C; border-color: #FECACA; }
+  .btn.danger:hover { background: #FEF2F2; color: #991b1b; border-color: #FCA5A5; }
+
+  /* Tabs */
+  .tabs {
+    display:flex; gap:2px; padding: 0 28px; background: #fff;
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    background: transparent; border:none; padding: 14px 18px;
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    cursor:pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+    letter-spacing: -0.01em;
+  }
+  .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+  .tab:hover { color: var(--brand); }
+
+  /* Main */
+  .main { padding: 24px 28px 80px; }
+  .row { display:flex; gap:18px; flex-wrap: wrap; }
+  .col { flex: 1; min-width: 0; }
+
+  /* Cards */
+  .card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    border: 1px solid var(--line);
+  }
+  .card h3 { margin: 0 0 16px; font-size: 14px; font-weight: 700; color: var(--navy); letter-spacing:-0.01em;}
+  .card h3 .sub { color: var(--muted); font-weight: 500; font-size: 12px; margin-left:6px;}
+
+  /* KPI strip */
+  .kpi-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--card); border-radius: 12px; padding: 18px 20px;
+    border: 1px solid var(--line);
+    position: relative; overflow:hidden;
+  }
+  .kpi .label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+  .kpi .value { font-size: 32px; font-weight: 700; color: var(--navy); margin-top: 8px; line-height:1; letter-spacing: -0.02em; }
+  .kpi .delta { font-size: 11px; margin-top: 6px; color: var(--muted); }
+  .kpi-accent { position:absolute; left:0; top:0; bottom:0; width:4px; }
+  .kpi.ok .kpi-accent { background: var(--ok); }
+  .kpi.warn .kpi-accent { background: var(--warn); }
+  .kpi.err .kpi-accent { background: var(--err); }
+  .kpi.info .kpi-accent { background: var(--info); }
+  .kpi.neutral .kpi-accent { background: var(--neutral); }
+
+  /* Status dots */
+  .status-chip {
+    display:inline-flex; align-items:center; gap:6px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+    border: 1px solid var(--line); background: #f8fafc; color: var(--muted);
+  }
+  .status-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .status-chip.Completed { color: #065f46; background: #d1fae5; border-color: #a7f3d0; }
+  .status-chip.Completed .dot { background: var(--ok); }
+  .status-chip.AwaitingConfirmation { color: #065f46; background: #ecfdf5; border-color: #a7f3d0; }
+  .status-chip.AwaitingConfirmation .dot { background: #34d399; }
+  .status-chip.InProgress { color: #1e3a8a; background: #dbeafe; border-color: #bfdbfe; }
+  .status-chip.InProgress .dot { background: var(--info); }
+  .status-chip.AwaitingData { color: #92400e; background: #fef3c7; border-color: #fde68a; }
+  .status-chip.AwaitingData .dot { background: var(--warn); }
+  .status-chip.AwaitingInputs { color: #92400e; background: #fef3c7; border-color: #fde68a; }
+  .status-chip.AwaitingInputs .dot { background: var(--warn); }
+  .status-chip.PendingReview { color: #92400e; background: #fef9c3; border-color: #fde68a; }
+  .status-chip.PendingReview .dot { background: #fbbf24; }
+  .status-chip.InDiscussion { color: #155e75; background: #cffafe; border-color: #a5f3fc; }
+  .status-chip.InDiscussion .dot { background: #06b6d4; }
+  .status-chip.SalesDiscussion { color: #5b21b6; background: #ede9fe; border-color: #ddd6fe; }
+  .status-chip.SalesDiscussion .dot { background: #8b5cf6; }
+  .status-chip.ProductFeature { color: #9d174d; background: #fce7f3; border-color: #fbcfe8; }
+  .status-chip.ProductFeature .dot { background: #ec4899; }
+  .status-chip.NotFeasible { color: #6b7280; background: #f3f4f6; border-color: #e5e7eb; }
+  .status-chip.NotFeasible .dot { background: var(--neutral); }
+  .clickable { cursor: pointer; transition: all 0.15s; }
+  .kpi.clickable:hover { border-color: var(--brand); box-shadow: 0 6px 18px rgba(45,108,223,0.10); transform: translateY(-2px); }
+  .pending-row.clickable:hover { background: var(--brand-soft); border-color: var(--brand); }
+
+  .prio { display:inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+  .prio.P1 { background: #fee2e2; color: #991b1b; }
+  .prio.P2 { background: #fef3c7; color: #92400e; }
+  .prio.P3 { background: #e0e7ff; color: #3730a3; }
+
+  /* Pending-from bars */
+  .pending-list { display: flex; flex-direction: column; gap: 6px; }
+  .pending-row {
+    display:flex; align-items:center; gap: 12px;
+    padding: 9px 12px; border-radius: 8px; background:#F8FAFF; border: 1px solid var(--line);
+  }
+  .pending-row .who { flex: 0 0 200px; font-size: 13px; font-weight: 600; color: var(--navy); }
+  .pending-row .bar { flex: 1; height: 6px; background: #E2E8F0; border-radius: 3px; overflow: hidden; }
+  .pending-row .bar > span { display:block; height:100%; background: linear-gradient(90deg, var(--brand-2), var(--brand)); border-radius:3px; }
+  .pending-row .count { flex: 0 0 30px; text-align:right; font-weight: 700; color: var(--navy); }
+
+  /* Kanban */
+  .kanban {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+  .kanban-col {
+    background: #F8FAFF; border-radius: 12px; padding: 12px;
+    border: 1px solid var(--line); display:flex; flex-direction:column; gap: 8px;
+    min-height: 200px;
+  }
+  .kanban-col-header {
+    display:flex; align-items:center; justify-content:space-between; padding: 4px 4px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px;
+  }
+  .kanban-col-header h4 { margin:0; font-size: 13px; font-weight: 700; color: var(--navy); letter-spacing:-0.01em; }
+  .kanban-card {
+    background: #fff; border-radius: 10px; padding: 12px; cursor: pointer;
+    border: 1px solid var(--line);
+    transition: all 0.15s;
+  }
+  .kanban-card:hover { box-shadow: 0 6px 16px rgba(45,108,223,0.10); border-color: var(--brand); transform: translateY(-1px); }
+  .kanban-card .title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 8px; line-height: 1.35; }
+  .kanban-card .meta { display:flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+  .kanban-card .sr { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-weight: 700; color: var(--navy); }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; background:#f8fafc; }
+  tbody tr { cursor: pointer; transition: background 0.1s; }
+  tbody tr:hover { background: #f8fafc; }
+  td.desc { max-width: 380px; }
+  td.desc .descp { color: var(--text); font-weight: 500; line-height:1.4; }
+
+  /* Timeline */
+  .timeline-item {
+    background: var(--card); border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 10px; border-left: 4px solid var(--navy);
+    box-shadow: var(--shadow); display:flex; gap: 14px; align-items: flex-start; cursor:pointer;
+  }
+  .timeline-item:hover { box-shadow: var(--shadow-lg); }
+  .timeline-item .sr-tag {
+    background: var(--navy); color: white; min-width: 36px; height: 36px;
+    border-radius: 8px; display:flex; align-items:center; justify-content: center;
+    font-weight: 800; font-size: 14px;
+  }
+  .timeline-item.Completed { border-left-color: var(--ok); }
+  .timeline-item.Completed .sr-tag { background: var(--ok); }
+  .timeline-item.InProgress { border-left-color: var(--info); }
+  .timeline-item.InProgress .sr-tag { background: var(--info); }
+  .timeline-item.Pending, .timeline-item.PendingTraining { border-left-color: var(--warn); }
+  .timeline-item.Pending .sr-tag, .timeline-item.PendingTraining .sr-tag { background: var(--warn); }
+  .timeline-item.NotFeasible { border-left-color: var(--neutral); }
+  .timeline-item.NotFeasible .sr-tag { background: var(--neutral); }
+  .timeline-item.SalesDiscussion { border-left-color: #8b5cf6; }
+  .timeline-item.SalesDiscussion .sr-tag { background: #8b5cf6; }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(11,37,69,0.55); backdrop-filter: blur(3px); display:none; align-items: flex-start; justify-content: center; z-index: 100; padding: 40px 20px; overflow-y:auto; }
+  .modal-bg.active { display: flex; }
+  .modal {
+    background: white; border-radius: 14px; max-width: 820px; width: 100%;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.3); overflow: hidden;
+  }
+  .modal-header {
+    padding: 16px 22px; border-bottom: 1px solid var(--line);
+    background: #fff; color: var(--navy);
+    display:flex; align-items: center; justify-content: space-between;
+  }
+  .modal-header h2 { margin:0; font-size: 16px; font-weight: 700; letter-spacing:-0.01em; }
+  .modal-body { padding: 22px; max-height: 70vh; overflow-y: auto; background: #FAFBFE; }
+  .modal-footer { padding: 14px 22px; border-top: 1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; background:#fff; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display:block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+    font-size: 13px; font-family: inherit; background: white; color: var(--text);
+  }
+  .field textarea { min-height: 80px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--info); border-color: var(--info); }
+
+  .grid-2 { display:grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+
+  .activity-log {
+    background: #f8fafc; border-radius: 8px; padding: 12px; border: 1px solid var(--line);
+    max-height: 220px; overflow-y: auto;
+  }
+  .log-entry { padding: 8px 10px; border-bottom: 1px dashed var(--line); font-size: 12px; }
+  .log-entry:last-child { border-bottom: none; }
+  .log-entry .time { color: var(--muted); font-size: 11px; }
+  .log-entry .src { display:inline-block; background: var(--brand-soft); color: var(--brand-2); padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-right: 6px; }
+  .log-entry .src.email { background: #dbeafe; color: #1e3a8a; }
+  .log-entry .src.clari { background: #fef3c7; color: #92400e; }
+  .log-entry .src.manual { background: #d1fae5; color: #065f46; }
+  .log-entry .src.system { background: #f1f5f9; color: var(--muted); }
+
+  /* Toolbar */
+  .toolbar { display:flex; gap: 10px; flex-wrap: wrap; align-items:center; margin-bottom: 16px; }
+  .toolbar input.search {
+    padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px;
+    background: white; min-width: 260px;
+  }
+  .filter-pill {
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--line); background: white; cursor: pointer; color: var(--muted);
+  }
+  .filter-pill.active { background: var(--brand); color: white; border-color: var(--brand); }
+
+  /* Info banner (was CEO banner) */
+  .ceo-banner {
+    background: var(--brand-soft);
+    border: 1px solid #C7DAFB; border-left: 4px solid var(--brand);
+    padding: 14px 18px; border-radius: 10px; margin-bottom: 18px;
+    display:flex; gap: 14px; align-items: center;
+  }
+  .ceo-banner .icon {
+    background: var(--brand); color: #fff; width: 32px; height: 32px;
+    border-radius: 50%; display:flex; align-items:center; justify-content:center; font-weight: 800; font-size: 14px; flex-shrink: 0;
+  }
+  .ceo-banner .msg { font-size: 13px; color: var(--navy); line-height:1.5; }
+  .ceo-banner strong { color: var(--brand-2); }
+
+  .chart-wrap { position: relative; height: 280px; }
+  .small-chart-wrap { position: relative; height: 220px; }
+
+  /* Two-col layout for dashboard */
+  .dashboard-grid {
+    display:grid; gap: 18px;
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 900px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .hidden { display:none !important; }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); font-size: 14px; }
+  .footer-note { text-align: center; color: var(--muted); font-size: 11px; margin-top: 30px; }
+
+  /* Detail sections in modal */
+  .detail-section { margin-bottom: 18px; }
+  .detail-section h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+  .detail-section .content { background:#f8fafc; padding: 10px 12px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; color: var(--text); border: 1px solid var(--line); line-height:1.5; }
+
+  .sync-status {
+    display:inline-flex; align-items:center; gap: 6px;
+    font-size: 11px; color: var(--muted); margin-left: 8px;
+  }
+  .sync-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--neutral); }
+  .sync-status.active .dot { background: var(--ok); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--navy); color:white;
+    padding: 12px 18px; border-radius: 10px; box-shadow: var(--shadow-lg); font-size: 13px;
+    z-index: 200; transform: translateY(100px); opacity:0; transition: all 0.3s;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* Login overlay */
+  .login-overlay {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, var(--navy) 0%, var(--brand-2) 100%);
+    display:flex; align-items:center; justify-content:center; z-index: 999;
+  }
+  .login-card {
+    background: white; border-radius: 16px; padding: 40px 36px; width: 380px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.35);
+  }
+  .login-card .lc-brand {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:22px; margin: 0 auto 16px;
+  }
+  .login-card h2 { margin: 0; text-align:center; font-size: 18px; color: var(--navy); }
+  .login-card .sub { text-align:center; color: var(--muted); font-size: 12px; margin: 6px 0 22px; }
+  .login-card .err { background: #FEE2E2; color: #991B1B; padding: 8px 12px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; display: none; }
+  .login-card .err.show { display: block; }
+  .login-card .login-hint { background:#F1F5F9; padding: 10px 12px; border-radius: 8px; font-size: 11px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
+  .login-card .login-hint code { background: #fff; padding: 1px 6px; border-radius: 4px; color: var(--navy); border: 1px solid var(--line); font-size: 11px; }
+
+  /* User badge */
+  .user-badge {
+    display:inline-flex; align-items:center; gap:8px;
+    background: #F1F5F9; padding: 6px 10px 6px 6px; border-radius: 999px;
+    font-size: 12px; color: var(--navy); border: 1px solid var(--line);
+  }
+  .user-badge .avatar {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--brand); color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight: 700; font-size: 11px;
+  }
+  .user-badge .role { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .viewer-mode .editor-only { display: none !important; }
+
+  /* Go-Live Plan styles */
+  .phase-grid {
+    display:grid; gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  .phase {
+    background: #fff; border-radius: 12px; padding: 18px;
+    border: 1px solid var(--line);
+    display:flex; flex-direction: column;
+  }
+  .phase.phase-1 { border-top: 3px solid #10b981; }
+  .phase.phase-2 { border-top: 3px solid var(--brand); }
+  .phase.phase-3 { border-top: 3px solid #8b5cf6; }
+  .phase.phase-4 { border-top: 3px solid #94A3B8; }
+  .phase.phase-5 { border-top: 3px solid #DC2626; }
+  .phase .ph-head { display:flex; align-items:center; justify-content: space-between; margin-bottom: 4px; }
+  .phase .ph-num {
+    width: 28px; height: 28px; border-radius: 8px; background: var(--brand-soft); color: var(--brand);
+    display:flex; align-items:center; justify-content:center; font-weight: 800; font-size: 12px; letter-spacing: 0.5px;
+  }
+  .phase.phase-1 .ph-num { background:#D1FAE5; color:#065F46;}
+  .phase.phase-3 .ph-num { background:#EDE9FE; color:#5B21B6;}
+  .phase.phase-4 .ph-num { background:#F1F5F9; color:#475569;}
+  .phase.phase-5 .ph-num { background:#FEE2E2; color:#991B1B;}
+  .phase h3 { margin: 12px 0 4px; font-size: 16px; color: var(--navy); }
+  .phase .ph-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .phase .ph-trigger {
+    background: var(--brand-soft); color: var(--brand-2); padding: 8px 12px;
+    border-radius: 8px; font-size: 12px; margin-bottom: 12px; border: 1px solid #C7DAFB;
+    line-height: 1.4;
+  }
+  .phase.phase-1 .ph-trigger { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+  .phase .ph-items { display:flex; flex-direction: column; gap: 6px; }
+  .phase .ph-item {
+    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    font-size: 12px; cursor:pointer; display:flex; gap: 8px; align-items: flex-start;
+    transition: all 0.15s; background: #F8FAFF;
+  }
+  .phase .ph-item.phase-1 { background: #ECFDF5; border-color: #BBF7D0; }
+  .phase .ph-item.phase-1:hover { background: #D1FAE5; border-color: #34D399; }
+  .phase .ph-item.phase-2 { background: #FFFBEB; border-color: #FDE68A; }
+  .phase .ph-item.phase-2:hover { background: #FEF3C7; border-color: #F59E0B; }
+  .phase .ph-item.phase-3 { background: #F5F3FF; border-color: #DDD6FE; }
+  .phase .ph-item.phase-3:hover { background: #EDE9FE; border-color: #8B5CF6; }
+  .phase .ph-item.phase-4 { background: #F8FAFC; border-color: #E2E8F0; }
+  .phase .ph-item.phase-4:hover { background: #F1F5F9; border-color: #94A3B8; }
+  .phase .ph-item.phase-5 { background: #FEF2F2; border-color: #FECACA; }
+  .phase .ph-item.phase-5:hover { background: #FEE2E2; border-color: #DC2626; }
+  .phase .ph-item .ph-sr { background: #fff; padding: 2px 6px; border-radius: 4px; font-weight: 700; color: var(--navy); font-size: 11px; border: 1px solid rgba(0,0,0,0.06); flex-shrink: 0; }
+  .phase .ph-item .ph-txt { flex:1; line-height: 1.45; color: var(--text); }
+  .phase .ph-empty { font-size: 12px; color: var(--muted); font-style: italic; padding: 8px 0; }
+
+  /* Phase-card pills (badges at the bottom of an item) */
+  .ph-pill { margin-top: 6px; font-size: 11px; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; line-height: 1.4; }
+  .ph-pill-green   { background: #fff; color: #065F46; border-color: #BBF7D0; }
+  .ph-pill-amber   { background: #fff; color: #92400E; border-color: #FDE68A; }
+  .ph-pill-amber-soft { background: #FEF9C3; color: #713F12; border-color: #FDE68A; }
+  .ph-pill-violet  { background: #fff; color: #5B21B6; border-color: #DDD6FE; }
+  .ph-pill-blue    { background: #fff; color: var(--brand-2); border-color: #C7DAFB; }
+  .phase-tag {
+    display:inline-flex; align-items:center; gap:4px; padding: 2px 8px;
+    border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .phase-tag.phase-1 { background:#D1FAE5; color:#065F46; }
+  .phase-tag.phase-2 { background: var(--brand-soft); color: var(--brand-2); }
+  .phase-tag.phase-3 { background:#EDE9FE; color:#5B21B6; }
+  .phase-tag.phase-4 { background:#F1F5F9; color:#475569; }
+  .phase-tag.phase-5 { background:#FEE2E2; color:#991B1B; }
+  .phase-tag.phase-0 { background:#FEF3C7; color:#92400E; }
+  .ph-pill-red { background: #fff; color: #991B1B; border-color: #FECACA; }
+
+  /* Go-Live snapshot strip (dashboard) */
+  .gl-strip { display:grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .gl-cell {
+    border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background:#F8FAFF;
+    display:flex; flex-direction: column; gap: 6px; min-height: 110px;
+    transition: all 0.15s;
+  }
+  .gl-cell:hover { background: #fff; border-color: var(--brand); transform: translateY(-1px); }
+  .gl-cell.phase-1 { background: #ECFDF5; border-color:#A7F3D0; }
+  .gl-cell.phase-1:hover { background:#fff; border-color: #10B981; }
+  .gl-cell.phase-2 { background: var(--brand-soft); border-color:#C7DAFB; }
+  .gl-cell.phase-2:hover { background:#fff; border-color: var(--brand); }
+  .gl-cell.phase-3 { background: #F5F3FF; border-color: #DDD6FE; }
+  .gl-cell.phase-3:hover { background:#fff; border-color: #8B5CF6; }
+  .gl-cell.phase-4 { background:#F1F5F9; border-color: var(--line); }
+  .gl-cell.phase-5 { background:#FEF2F2; border-color: #FECACA; }
+  .gl-cell.phase-5:hover { background:#fff; border-color: #DC2626; }
+  .gl-cell .gl-cnt { font-size: 32px; font-weight: 700; color: var(--navy); line-height: 1; letter-spacing:-0.02em; }
+  .gl-cell .gl-ttl { font-size: 13px; font-weight: 700; color: var(--navy); }
+  .gl-cell .gl-sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .gl-cell .gl-flag {
+    display:inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .gl-cell.phase-1 .gl-flag { background:#D1FAE5; color:#065F46; }
+  .gl-cell.phase-2 .gl-flag { background:#FEF3C7; color:#92400E; }
+  .gl-cell.phase-3 .gl-flag { background:#EDE9FE; color:#5B21B6; }
+  .gl-cell.phase-4 .gl-flag { background:#E2E8F0; color:#475569; }
+  .gl-cell.phase-5 .gl-flag { background:#FEE2E2; color:#991B1B; }
+
+  @media (max-width: 1100px) { .gl-strip { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 700px)  { .gl-strip { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<!-- Login overlay -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-card">
+    <div class="lc-brand">F</div>
+    <h2>Facilio Implementation Tracker</h2>
+    <div class="sub">Sign in to continue</div>
+
+    <div style="display:flex; gap:6px; background:#F1F5F9; padding:4px; border-radius:10px; margin-bottom:18px;">
+      <button class="btn" id="lt-client" style="flex:1; justify-content:center; box-shadow:none; background:#fff; color: var(--brand); border-color: transparent;">Client</button>
+      <button class="btn" id="lt-facilio" style="flex:1; justify-content:center; box-shadow:none; background:transparent; color: var(--muted); border-color: transparent;">Facilio Team</button>
+    </div>
+
+    <div class="err" id="login-err">Invalid credentials</div>
+
+    <!-- Client login -->
+    <div id="login-mode-client">
+      <div class="field"><label>Work email</label><input id="login-email" type="email" placeholder="name@company.com" autocomplete="email"></div>
+      <button class="btn primary" id="login-btn-client" style="width:100%; justify-content:center; padding:10px;">Sign in</button>
+      <div class="login-hint">
+        Enter the email address that the Facilio team has registered for you.
+      </div>
+    </div>
+
+    <!-- Facilio login -->
+    <div id="login-mode-facilio" style="display:none;">
+      <div class="field"><label>Username</label><input id="login-user" type="text" autocomplete="username"></div>
+      <div class="field"><label>Password</label><input id="login-pass" type="password" autocomplete="current-password"></div>
+      <button class="btn primary" id="login-btn-facilio" style="width:100%; justify-content:center; padding:10px;">Sign in</button>
+    </div>
+  </div>
+</div>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">F</div>
+    <div class="brand-text">
+      <h1>Facilio Implementation Tracker</h1>
+      <p>Requirements & Delivery · TVC Project · Live</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost editor-only" id="btn-sync-email" title="Pull updates from Outlook / email">
+      <span>✉</span> Sync Emails <span class="sync-status" id="email-status"><span class="dot"></span><span class="t">never</span></span>
+    </button>
+    <button class="btn ghost editor-only" id="btn-sync-clari" title="Pull updates from Clari call transcripts">
+      <span>📞</span> Sync Clari Calls <span class="sync-status" id="clari-status"><span class="dot"></span><span class="t">never</span></span>
+    </button>
+    <button class="btn secondary editor-only" id="btn-users" title="Manage client users">👥 Client Users</button>
+    <button class="btn primary editor-only" id="btn-add">+ Add Requirement</button>
+    <button class="btn secondary editor-only" id="btn-menu" title="Settings">⋯</button>
+    <span class="user-badge" id="user-badge" style="display:none;">
+      <span class="avatar" id="user-avatar">F</span>
+      <span><strong id="user-name">—</strong><br><span class="role" id="user-role">—</span></span>
+      <button class="btn secondary" id="btn-logout" style="padding:4px 10px; font-size:11px; margin-left:6px;">Logout</button>
+    </span>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-view="dashboard">Executive Dashboard</button>
+  <button class="tab" data-view="golive">Go-Live Plan</button>
+  <button class="tab" data-view="kanban">Kanban</button>
+  <button class="tab" data-view="timeline">Timeline</button>
+  <button class="tab" data-view="table">Detail Table</button>
+</div>
+
+<div class="main">
+
+  <!-- DASHBOARD -->
+  <div id="view-dashboard">
+    <div class="ceo-banner">
+      <div class="icon">i</div>
+      <div class="msg">
+        <strong>Project status overview.</strong> A consolidated view of the CAFM implementation across all agreed requirements — what has been delivered, what is currently in progress, and the next action on each item. Use the tabs above to switch between summary, board, timeline and full detail views.
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="card" id="golive-glimpse" style="margin-bottom:18px; cursor:pointer;" onclick="document.querySelector('.tab[data-view=golive]').click()">
+      <h3>Go-Live Snapshot <span class="sub">what can be live now vs what can wait — tap for full plan</span></h3>
+      <div id="golive-glimpse-body"></div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card">
+        <h3>Delivery Status <span class="sub">snapshot</span></h3>
+        <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Next Action With <span class="sub">where each open item sits</span></h3>
+        <div class="pending-list" id="pending-from-list"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- KANBAN -->
+  <div id="view-kanban" class="hidden">
+    <div class="toolbar">
+      <input class="search" id="kanban-search" placeholder="Search requirement…">
+      <button class="filter-pill active" data-pf="all">All</button>
+      <button class="filter-pill" data-pf="Shalfa">With Al Shalfa</button>
+      <button class="filter-pill" data-pf="Client">With Customer</button>
+      <button class="filter-pill" data-pf="Facilio">With Facilio</button>
+    </div>
+    <div class="kanban" id="kanban"></div>
+  </div>
+
+  <!-- GO-LIVE PLAN -->
+  <div id="view-golive" class="hidden">
+    <div class="ceo-banner">
+      <div class="icon">→</div>
+      <div class="msg">
+        <strong>Go-Live Roadmap.</strong> The fastest path to get the client live on the platform. Phase 1 is ready immediately; Phase 2 unlocks the moment we receive the listed inputs from Al Shalfa; Phase 3 follows within 1–2 weeks; Phase 4 is post-go-live polish.
+      </div>
+    </div>
+    <div class="phase-grid" id="phase-grid"></div>
+
+    <div style="height:18px"></div>
+
+    <div class="card">
+      <h3>Open Items <span class="sub">in progress &amp; awaiting next step — drill in to update</span></h3>
+      <div id="golive-open-list"></div>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div id="view-timeline" class="hidden">
+    <div class="toolbar">
+      <span style="font-size:13px; color:var(--muted)">Sorted by status urgency, then Sr. No.</span>
+    </div>
+    <div id="timeline"></div>
+  </div>
+
+  <!-- TABLE -->
+  <div id="view-table" class="hidden">
+    <div class="toolbar">
+      <input class="search" id="table-search" placeholder="Search requirement, comment…">
+      <button class="btn secondary" id="btn-export-xlsx">⤓ Export Excel</button>
+      <button class="btn secondary" id="btn-export-json">⤓ Export JSON</button>
+      <button class="btn secondary" id="btn-import-json">⤒ Import JSON</button>
+      <input type="file" id="file-import" accept=".json" style="display:none">
+    </div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table id="table">
+        <thead>
+          <tr>
+            <th style="width:40px">#</th>
+            <th>Requirement</th>
+            <th style="width:120px">Status</th>
+            <th style="width:60px">Pri</th>
+            <th style="width:180px">Next Action With</th>
+            <th style="width:120px">Target</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="footer-note">Data is saved locally in this browser. Use <em>Export JSON</em> to back up or share.</p>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Requirement Detail</h2>
+      <button class="btn ghost" id="modal-close" style="padding:4px 12px;">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn danger" id="btn-delete">Delete</button>
+      <button class="btn secondary" id="btn-cancel">Cancel</button>
+      <button class="btn primary" id="btn-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Client Users Modal -->
+<div class="modal-bg" id="users-bg">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Client Users</h2>
+      <button class="btn secondary" id="users-close" style="padding:4px 12px;">✕</button>
+    </div>
+    <div class="modal-body" id="users-body" style="padding: 20px 22px;">
+      <p style="font-size:13px; color: var(--muted); margin-top:0;">Add the email addresses you want to grant view-only access. These users will sign in with just their email — no password needed.</p>
+      <div style="display:flex; gap: 8px; margin-bottom: 16px;">
+        <input id="new-user-name" type="text" placeholder="Full name" style="flex:1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px;">
+        <input id="new-user-email" type="email" placeholder="email@company.com" style="flex:1.4; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px;">
+        <button class="btn primary" id="add-user-btn">Add</button>
+      </div>
+      <div id="users-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn secondary" id="users-cancel">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Drill-down Modal -->
+<div class="modal-bg" id="drill-bg">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="drill-title">Items</h2>
+      <button class="btn ghost" id="drill-close" style="padding:4px 12px;">✕</button>
+    </div>
+    <div class="modal-body" id="drill-body" style="padding: 16px 22px;"></div>
+    <div class="modal-footer">
+      <button class="btn secondary" id="drill-cancel">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== SEED DATA (from original Excel) ===== */
+const SEED_DATA = [{"sr": 1, "description": "Add performance indicators (Contract, heavy services, light services, operational work) from within the platform based on the submitted sheet.", "solution_summary": "A custom KPI solution was designed specifically for Shalfa to calculate and manage monthly performance scores across multiple service categories based on the submitted KPI equations sheet.\nThe solution includes:\nFour custom modules representing: \n- Contract Management Performance Indicators \n- Operational Performance Indicators \n- Light Services Performance Indicators \n- Heavy Services Performance Indicators\nA centralized KPI Master Module to: \n- Manage KPI creation \n- Execute KPI calculations automatically \n- Display consolidated performance scores\n- Monthly KPI creation and editable input handling.\n- Background equation calculations to minimize manual effort and improve consistency.\n- Expected vs Actual KPI comparison visibility.\n- Excel export/download functionality for reporting and client sharing", "solution_discussed": "* During the discussion, the requirement was raised to calculate monthly performance scores for multiple service categories based on predefined KPI equations shared through the reference Excel sheet.\n* It was agreed that users should be able to input KPI values monthly and have all KPI equations calculated automatically within the platform. \n* To address this requirement, Facilio proposed a custom KPI architecture using separate service-category modules integrated into a centralized KPI Master Module for unified management and reporting. * The discussion also covered:\n- Auto-population of default KPI fields.\n- Editable KPI values by users.\n- Automatic background calculation handling.\n- KPI summary visualization for Expected vs Actual comparison.\n- Exporting KPI reports in Excel format for external sharing.\n- Arabic language support limited only to this KPI solution scope.", "delivery_status": "Completed", "tech_compliance": "DONE", "shalfa_comment": "DONE\n\nWaiting for final review from TBC Qassim", "facilio_comment": "Done - Waiting Shalfa Confirmation", "status": "Awaiting Confirmation", "priority": "P2", "pending_from": "Al Shalfa (Confirmation)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 2, "description": "Modify the barcode and add the ministry logo, with a notice that this sticker should not be removed.", "solution_summary": "A customization was agreed to enhance the QR/Barcode sticker format.\nFacilio delivered the following:\n- Added support to include the Ministry (MOE) logo within the exported QR/Barcode sticker format.\n- Confirmed that the exported barcode from the Asset View will contain both the QR code and the MOE logo.\n- Barcode structure aligned with the confirmed 11-digit asset numbering format.\n- Demo presented and validated based on the agreed requirement.", "solution_discussed": "May 4:\nDiscussed the requirement to customize the existing QR/Barcode sticker format for TVC project sites.\n- Requirement included adding the Ministry logo and maintaining the approved asset numbering structure.\n- Shalfa confirmed that a high-resolution Ministry logo would be shared for implementation.\n- Asset numbering format using the 11-digit structure was reviewed and confirmed.\n\nMay 11:\nA demo was presented based on the requirements discussed on 4 May.- The updated barcode export format containing both the QR code and Ministry logo was reviewed and validated.", "delivery_status": "Completed", "tech_compliance": "DONE\nNeed Test Print", "shalfa_comment": "DONE\nBut Facilio need to generate the QR Value for all the Assets entered automatically.", "facilio_comment": "Done - Complete", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 3, "description": "Rename the floors to rooms within the building.", "solution_summary": "It was confirmed that no product-level customization or Facilio development was required for this requirement.The platform already supports updating and renaming floor labels/configurations based on project requirements.Ownership of this activity was taken by Hadi as part of the configuration and data management effort.", "solution_discussed": "May 4:\n\nDuring the call, it was clarified that the requirement was mainly related to terminology and naming convention updates within the platform structure.Hadi confirmed ownership of this activity, and it was agreed that the required naming updates could be managed through existing platform configuration capabilities without additional development effort from Facilio.It was also confirmed that the platform has the feasibility to rename/update floor labels to rooms within the building hierarchy as required for the project.", "delivery_status": "Completed", "tech_compliance": "DONE", "shalfa_comment": "DONE", "facilio_comment": "Done", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 4, "description": "Make the program generate work orders issued from the maintenance plan one week before the visit. Display notification as per the user", "solution_summary": "Training on PPM upload/job plans to be scheduled.", "solution_discussed": "Discussed on the call. Confirmed that PPM can be configured with a lead time trigger (1 week before visit). Training on PPM upload/job plans to be scheduled. Asset-level PPM preferred over building-level.", "delivery_status": "Standard Feature (Training Required)", "tech_compliance": "Later after Training PPM Upload", "shalfa_comment": "Later after Training PPM Upload", "facilio_comment": "PPM Training done for collecting Data - Awaiting data from Alshalfa", "status": "Awaiting Data", "priority": "P1", "pending_from": "Al Shalfa (Data)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 5, "description": "Modify the area to the ministry number.", "solution_summary": "It was confirmed that no product-level customization or Facilio development was required for this requirement.The platform already supports updating and modifying naming conventions and field labels based on project requirements.Ownership of this activity was taken by Hadi as part of the configuration and data management effort.", "solution_discussed": "May 4:\n\nDuring the call, it was clarified that the requirement was primarily related to updating terminology and naming conventions within the platform structure.\nHadi confirmed ownership of this activity, and it was agreed that the required updates could be managed through existing platform configuration capabilities without additional development effort from Facilio.\nIt was also confirmed that the platform supports either renaming the relevant field with the Ministry Number or adding a new field to achieve the required functionality.", "delivery_status": "Completed", "tech_compliance": "DONE\n\nData will be entered by Shalfa", "shalfa_comment": "DONE", "facilio_comment": "Done", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 6, "description": "Add a description of who conducted the inventory \nand the date within the building data.\n\nRequest added to this line item:\n\nIn the Building Module, add an additional field for entering the Arabic description. This should be a single-line text field with a maximum limit of 255 characters. The expectation is for this field to be displayed in the Work Order.", "solution_summary": "Discussion Summary:\n\nPart A: Solution Conclusion — Al Shalfa\n*Added 1–2 custom columns for inventory collector name and inventory date. \n* Storeroom created and inventory data loaded.\n\nPart B: Solution Conclusion — Facilio Delivery\n* Added the Arabic Description field in the Building Module as a single-line field with a 255-character limit.\n* Positioned the field above the English description field.\n* Enabled field visibility in both CM and PM Work Orders.\n* Workflow behavior was demonstrated, validated, and formally closed during the final review session on 6 May.", "solution_discussed": "May 4:\n\nPart A:\nDuring Call, it was clarified that TBC wanted to capture the field agent names responsible for the physical asset inventory. Hadi took ownership of this activity and confirmed that 1–2 custom columns would be added in the Asset import sheet during the data upload process. No Facilio development was required for this scope. \nAs part of the same effort, the storeroom was created and inventory data was loaded.\n\nPart B:\nDuring the requirement session on 4 May, it was identified that having mixed Arabic and English content in a single description field was causing right-to-left rendering issues. Facilio confirmed that a separate single-line Arabic Description field could be added above the English description field in the Building Module. It was also agreed that this field should be visible in both CM and PM Work Orders.\n\nMay 6:\n* A final demo was presented based on the requirement discussed on 4 May.\n* The behavior were verified by the team and formally closed.", "delivery_status": "Completed", "tech_compliance": "DONE\nStore Room created and Inventory added", "shalfa_comment": "DONE\n\nName of the Inventory collectors name will be added by Shalfa", "facilio_comment": "Done", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 7, "description": "Assess the operational Status of the building/asset:\n* Operates efficiently and its overall condition is good. (Good)\n* Operates with minor signs of aging. (Adequate)\n* Deteriorating performance and requires action. (Poor)\n* Out of service or poses a danger. Immediately (Critical)", "solution_summary": "Facilio delivered the following:\n* Added a standardized picklist field in the Asset Module with the values: Good, Adequate, Poor, and Critical\n*  Enabled the field visibility in the PPM Asset Planner to support bulk PPM planning and asset-based maintenance prioritization.\n* Enabled technicians to update the asset operational condition directly from the Work Order resolution screen in real time.\n* Configured the Work Order updates to synchronize the latest operational condition back to the Asset Module\n* Workflow behavior was demonstrated, validated, and formally closed during the final review session on 11 May.", "solution_discussed": "May 4:\n* Discussed the need to replace the free-text operational condition field with a standardized picklist to improve reporting accuracy, filtering capability, and maintenance planning.\n* Agreed on the condition values: Good, Adequate, Poor, and Critical.\n* Discussed enabling technicians to update asset condition during Work Order completion to maintain real-time operational status visibility.\n\nMay 6:\n* Confirmed that condition updates made during Work Order resolution should automatically update the corresponding Asset Module condition field.\n* Finalized the synchronization approach between Work Orders and Asset operational condition tracking.\n\nMay 11:\n* A final demo was presented based on the changes discussed on 6 May.\n* The workflow behavior and evaluation logic were verified by the team and formally closed.", "delivery_status": "Completed", "tech_compliance": "DONE", "shalfa_comment": "DONE\nWaiting data from TBC Qassim for Building conditioon and Area.\nAlso need data for the empty cells.", "facilio_comment": "Done - Waiting for shlfa team testing response", "status": "Awaiting Confirmation", "priority": "P2", "pending_from": "Al Shalfa (Confirmation)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 8, "description": "Add an evaluation for work orders, like the preformance of the work", "solution_summary": "During the requirement discussions, it was agreed to introduce a work evaluation mechanism during Work Order closure to capture the quality and effectiveness of completed work and drive workflow actions accordingly.\n\nBased on the discussions and demo validations conducted on 4 May, 6 May, and 11 May, the following workflow logic was finalized and verified.\n\nAgreed Solution / Facilio Delivery\n\n* Added a Work Order evaluation mechanism with the categories: Excellent, Good, and Poor.\n* Configured “Excellent” evaluation to auto-close the Work Order directly.\n* Configured “Good” evaluation to provide the user with the option either to close the Work Order or create a follow-up Work Order based on site observation.\n* Configured “Poor” evaluation to automatically create a Child Work Order for corrective follow-up actions.\n* Configured the Child Work Order subject to include the Parent Work Order ID for operational traceability and tracking.\n* Workflow behavior was demonstrated, validated, and formally closed during the final review session on 11 May.", "solution_discussed": "May 4:\n* Discussed introducing a work evaluation mechanism during Work Order closure to capture the quality and effectiveness of completed work.\n* Agreed that the evaluation should drive different workflow outcomes based on the selected performance rating.\n* Initial discussion concluded with the following logic: \n1. Excellent and Good – Work Order to auto-close. \n2. Poor – Automatically create a Child Work Order for follow-up action.\n*  Agreed that the Child Work Order subject should include the Parent Work Order ID for traceability and easier tracking.\n\nMay 6: \nA demo was presented based on the inputs discussed during the 4 May meeting.\n* Further refined the workflow behavior for each evaluation category. \n* Finalized the following evaluation logic: \n1. Excellent – Work Order will auto-close directly. \n2. Good – User will have the option either to close the Work Order or create a follow-up Work Order based on site observation. \n3. Poor – A Child Work Order will be automatically generated for corrective follow-up actions\n* Confirmed that the evaluation-driven workflow should support operational tracking and ensure unresolved issues are systematically followed up.\n\nMay 11:\n* A final demo was presented based on the changes discussed on 6 May.\n* The workflow behavior and evaluation logic were verified by the team and formally closed.", "delivery_status": "Completed", "tech_compliance": "DONE", "shalfa_comment": "DONE\n\nWaiting for final review from TBC Qassim", "facilio_comment": "Done - Waiting for shalfa team testing response", "status": "Awaiting Confirmation", "priority": "P2", "pending_from": "Al Shalfa (Confirmation)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 9, "description": "Activate the Independent Spaces, Spaces, and Floors buttons", "solution_summary": "Discussed on the call. Client wants spaces and floors to be clickable (active links) like assets. Facilio team confirmed", "solution_discussed": "", "delivery_status": "Not Feasible", "tech_compliance": "Not Feasible", "shalfa_comment": "The Client is insisting on activation of these Fields - Independent Spaces, Spaces, and Floors buttons", "facilio_comment": "This is not feasible but can do as customisation, more discussion on use case needed", "status": "Not Feasible", "priority": "P3", "pending_from": "Closed (Not Feasible)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 10, "description": "When a barcode is scanned by any camera, it provides\ndata (currently only linked to the platform scanner)", "solution_summary": "No Aciton", "solution_discussed": "Discussed on the call. Confirmed as Not Compliant - QR scanning is restricted to authenticated Facilio users for data security. However, scanning to raise a service request (without an account) is possible. Client confirmed they need the service request option for non-Facilio users.", "delivery_status": "Sales to Take this forward, since this would involve additional ARR", "tech_compliance": "", "shalfa_comment": "Need Discussion with Facilio\n(Mr. Kartik and Mr. Dixit)", "facilio_comment": "Can be done - as a separate scope.", "status": "Sales Discussion", "priority": "P3", "pending_from": "Facilio (Sales/Scope)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 11, "description": "Add a button to print the building report, which includes\n maintenance performed, the building's condition, and the maintenance date", "solution_summary": "Confirmed in Call: this report can be built via the Facilio Analytics module. Dedicated training on the Analytics module to be scheduled alongside this item.", "solution_discussed": "May 11:\n\nConfirmed in Call: this report can be built via the Facilio Analytics module. Dedicated training on the Analytics module to be scheduled post new requirement live.", "delivery_status": "Standard Feature (Training Required)", "tech_compliance": "Later after Training PPM Upload", "shalfa_comment": "Client requires this Report, if it can be generated by Analytics module training fine or else Facilio need to create this report as per requiremet", "facilio_comment": "Still in discussion with Hadi, to get approval from client for the approach as separate module", "status": "In Discussion", "priority": "P1", "pending_from": "Joint Discussion", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 12, "description": "If preventative maintenance is performed on the building, this visit is recorded in the building's assets, and I can print the status of each asset", "solution_summary": "", "solution_discussed": "Discussed on the call. Building-level PPM data does not cascade to individual assets. Asset history is only tracked if PPM is at asset level. Shalfa to transition to asset-level PPM going forward.", "delivery_status": "Pending PPM Data from Shlafa.\n\nRevisit once we have the data", "tech_compliance": "Revisit once we have the data", "shalfa_comment": "Client requires this Report, if it can be generated by Analytics module training fine or else Facilio need to create this report as per requiremet", "facilio_comment": "This was discussed in details, currently, PPM work orders are done for an asset, so this requirement to show all work order imges or data in one print is not directly feasible. We need to discuss with client as to what is required here since each site might have 1000 work orders and printing all images of that work order and data will be impossible - so more dive in required", "status": "Pending Review", "priority": "P2", "pending_from": "Al Shalfa (Review)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 13, "description": "Upload preventative maintenance plans for all buildings at once (Bulk)", "solution_summary": "Concluded Solution\n\nFacilio will:\n\n* Provide the bulk PPM upload template.\n* Train Al Shalfa on using the PPM bulk import feature.\n* Merge this training with the Sr. 4 PPM training session.", "solution_discussed": "May 11:\n\nIt was confirmed that bulk PPM upload through an Excel template is a standard Facilio feature. Training will be provided once Al Shalfa has the PPM data ready for upload.", "delivery_status": "Standard Feature (Training Required)", "tech_compliance": "Later after Training PPM Upload", "shalfa_comment": "Later after Training PPM Upload", "facilio_comment": "Training has been privided on the call and collection of data awaited", "status": "Awaiting Data", "priority": "P1", "pending_from": "Al Shalfa (Data)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 14, "description": "Know which buildings have had inventory performed within the platform", "solution_summary": "Concluded Solution\n\nInventory tracking and reporting will be managed through the Analytics module.\nStoreroom has been created and inventory data has been loaded.\nAnalytics training will include guidance on querying and reporting inventory status per building.", "solution_discussed": "May 11:\n\nThis was discussed during the call, and it was agreed that inventory tracking across buildings would be handled through the Analytics module.", "delivery_status": "Completed", "tech_compliance": "DONE \nStore Room created and Inventory added", "shalfa_comment": "Client requires this Report, if it can be generated by Analytics module training fine or else Facilio need to create this report as per requiremet", "facilio_comment": "Once inventory is used, this report can be configured", "status": "Awaiting Data", "priority": "P1", "pending_from": "Al Shalfa (Data)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 15, "description": "Modify the display language and add Arabic to the platform", "solution_summary": "Requirement was reviewed for enabling Arabic visibility within the platform.\nFacilio confirmed the following:\n- Field labels, headers, descriptions, and configurable fields can be translated to Arabic.\n- Arabic data entered by users will display correctly in the platform.\n- Full system-level dynamic language switching similar to public multilingual websites is not fully supported for all platform/system-generated values.\n- Status values and backend/system-controlled terms may remain in English due to maintainability and operational limitations.\n- Al Shalfa will provide Arabic translations for the required field labels and configurable items.", "solution_discussed": "May 11:\n\n* During the discussion, Al Shalfa clarified that the client expects a language toggle similar to other software platforms where users can switch between English and Arabic views.\n* Facilio explained that configurable fields, labels, headers, and user-entered values can be displayed in Arabic, provided Arabic field mappings are supplied by the customer team. However, certain backend/system-controlled values such as workflow statuses and system-generated terms may remain in English because they are tied to platform configurations and operational maintenance. \n* It was agreed that:\n- Al Shalfa will provide Arabic translations for the required field names.\n- Facilio will evaluate and implement Arabic support for configurable UI elements and layouts.\n- Complete end-to-end language transformation for all platform/system-controlled values will be further evaluated internally.", "delivery_status": "InProgress", "tech_compliance": "Under Process by Facilio", "shalfa_comment": "Need Discussion with Facilio\n(Mr. Kartik and Mr. Dixit)", "facilio_comment": "Fields can be updated with Arabic language, however, the data will be in language the user is entering", "status": "In Progress", "priority": "P1", "pending_from": "Facilio (Build)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 16, "description": "Add the Ministry number and school name to work orders, assets, and all screens displaying schools to facilitate searching", "solution_summary": "Facilio confirmed support for displaying Ministry Number (MOE Number) and School Name within Work Orders and related modules.\nSolution agreed:\n- MOE Number field to be added to the Work Order layout.\n- School Name already available through building naming convention.\n- MOE Number available for filtering and searching.\n- Layout updates to be handled through page layout configuration.", "solution_discussed": "May 11:\n\n* During the discussion, Al Shalfa explained that the client requires Ministry Number visibility within Work Orders and related screens to simplify operational searching and identification. \n* Facilio demonstrated that MOE Number already exists within the Building module and can be used for filtering/searching even without displaying it directly in the Work Order list. However, since the client specifically requested visibility in the Work Order header/list view, it was agreed to additionally expose the MOE Number field in the Work Order layout. Facilio also highlighted scalability considerations, since excessive custom fields in list views may create long-term layout limitations. The immediate requirement for MOE Number visibility was nevertheless accepted for implementation.", "delivery_status": "Completed", "tech_compliance": "AlShalfa to Review", "shalfa_comment": "DONE\n\nOnly Arabic School Name to be added in the Workorder.\nMoE No added by Facilio", "facilio_comment": "This is complete", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 17, "description": "Link the Fasilio platform with the Unified Support Platform or any platform requested by the consultant", "solution_summary": "Discussed on the call. Integration with Unified Support Platform possible via REST APIs. Shalfa to be connected with Facilio integration team. Business case and data flow to be defined.", "solution_discussed": "", "delivery_status": "Sales to Take this forward", "tech_compliance": "", "shalfa_comment": "Information to be collect from TBC Riyadh", "facilio_comment": "This is yet to be discussed since we are not sure which app is this integrating with", "status": "Sales Discussion", "priority": "P3", "pending_from": "Facilio (Sales/Scope)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 18, "description": "Link employee fingerprint devices to the platform", "solution_summary": "Not discussed on the call. Confirmed as Not Compliant - biometric/fingerprint data is not stored or linked in Facilio due to privacy policy.", "solution_discussed": "", "delivery_status": "Not Feasible", "tech_compliance": "Not Feasible", "shalfa_comment": "Not Feasible", "facilio_comment": "Can be taken forward if this is a integration, can initiate discussion", "status": "Sales Discussion", "priority": "P3", "pending_from": "Facilio (Sales/Scope)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 19, "description": "For work orders that are rejected for re-work, the system creates a new work order linked to the closed work order number.", "solution_summary": "This requirement was merged with the Work Order evaluation workflow.\nFacilio confirmed:\n- Rejected/Poor evaluation automatically creates a Child CM Work Order.\n- Child Work Orders are linked to the Parent PM Work Order.\n- Related Work Orders can be viewed through the Related Records section for traceability.\n* The workflow behavior and evaluation logic were verified by the team and formally closed.(sr. no 8)", "solution_discussed": "May 11:\n\n* During the session, it was confirmed that this requirement is already covered under the evaluation workflow discussion for PM Work Orders. \n* Facilio demonstrated that when a PM evaluation results in a Poor condition, the system automatically creates a linked Child CM Work Order. It was also verified that Parent–Child connectivity is maintained through related record linking and Work Order references for operational traceability.\n\n* The workflow behavior and evaluation logic were verified by the team and formally closed.(sr. no 8)", "delivery_status": "Completed", "tech_compliance": "", "shalfa_comment": "DONE\n\nWaiting for final review from TBC Qassim", "facilio_comment": "This is Done", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 20, "description": "Create an Inbox within the platform displaying all work orders assigned to the employee, in addition to notifications Setting up performance", "solution_summary": "", "solution_discussed": "Discussed extensively on the call. Dedicated inbox inside Facilio (not just notifications/email) is NOT currently supported as a product feature. Client requires searchable inbox similar to Maximo. Facilio team to discuss with product team for potential feature development.", "delivery_status": "Not Feasible", "tech_compliance": "Not Feasible", "shalfa_comment": "Need Discussion with Facilio\n(Mr. Kartik and Mr. Dixit)", "facilio_comment": "This is not feasible. In Facilio we do not have a inbox, however, if there is any notification (push notification ) that can be viewed under the notification, if there is anything specific we can discuss and take it forward - We need to discuss with client as to what is the expectation", "status": "Not Feasible", "priority": "P3", "pending_from": "Closed (Not Feasible)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 21, "description": "Add KPI for preventive maintenance plans for buildings", "solution_summary": "", "solution_discussed": "Discussed on the call. KPI for PPM (count, status, evaluation outcomes) to be built via Analytics module. Dashboard creation training needed.", "delivery_status": "Standard Feature (Training Required)", "tech_compliance": "Later after Training PPM Upload", "shalfa_comment": "Later after Training PPM Upload", "facilio_comment": "We need to understand the clients expectation as to what KPI is required. Once we have that this can be configured - Pending from Shalfa", "status": "Awaiting Data", "priority": "P1", "pending_from": "Al Shalfa (Data)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 22, "description": "Adding warehouses\n*  Adding spare parts\n*  Spare parts request\n*  Purchase request\n*  Linking spare parts to work orders", "solution_summary": "Existing inventory and storeroom functionality was reviewed and clarified.\nFacilio confirmed:\n- Storeroom and inventory modules are already available.\n- Spare parts can be linked to Work Orders through Actuals usage.\n- Inventory quantities can be managed through stock updates.\n- Inventory Requests support reservation/approval workflows.\n- Automatic Purchase Request (PR) generation is not available in the current scope.\n- Inventory consumption should primarily be handled through Work Order actuals rather than reservation workflows.", "solution_discussed": "May 11:\n\n* During the discussion, Al Shalfa explained that warehouses and inventory had already been partially configured, but the client team needed clarity on the inventory workflow and spare-part usage process. * \n\n* Facilio demonstrated the following scenarios:\n- Creating inventory requests from Work Orders.\n- Approval flow for reserved inventory quantities.\n- Linking reserved items to Work Orders through Actuals.\n- Updating stock quantities inside the Storeroom module. \n* It was clarified that:\n- Inventory Request functionality mainly supports reservation workflows.\n- Purchase Requests are not automatically generated from inventory shortages.\n- New stock quantities must be manually added after procurement.\n- Spare part consumption can be directly tracked within Work Order Actuals without mandatory reservation flow.", "delivery_status": "Completed", "tech_compliance": "Store Room created and Inventory added", "shalfa_comment": "Slight discussion for Inventory Process", "facilio_comment": "This is done - For PR, process needs to be confirmed by Shalfa", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 23, "description": "Adding live images within the program with location", "solution_summary": "", "solution_discussed": "Discussed on the call. Geo-tagged / GPS-stamped images currently NOT supported. Only upload timestamp is captured. Client needs image timestamp to match work order timestamp to verify technician presence. Raised as a product enhancement request.", "delivery_status": "Pending\nProduct Feature", "tech_compliance": "Under Process by Facilio", "shalfa_comment": "Need Discussion with Facilio\n(Mr. Kartik and Mr. Dixit)", "facilio_comment": "This is a product feature and will be taken as feature.", "status": "Product Feature", "priority": "P3", "pending_from": "Facilio (Roadmap)", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 25, "description": "Modifying the design of the work order printing form to make it fixed,\n containing maintenance data and completed tasks, along with the school name and ministry number", "solution_summary": "Facilio agreed to customize the Work Order print template based on the customer-provided format.\nExpected additions include:\n- Maintenance details\n- Completed task details\n- School Name\n- Ministry Number\n- Customer-specific print layout formatting", "solution_discussed": "May 11 and 12:\n\n* During the discussion, Al Shalfa confirmed that the customer already has an expected Work Order print format/template. \n* Facilio requested the customer to share the sample print template so the layout can be reviewed and configured accordingly.", "delivery_status": "Awaiting for AlShalfa Inputs", "tech_compliance": "Under Process by Facilio. Sample provided", "shalfa_comment": "Client requires this Report, two reports provided attached with the Email", "facilio_comment": "Yet to get the format from client as to what design this is needed", "status": "In Discussion", "priority": "P1", "pending_from": "Joint Discussion", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 26, "description": "Enabled approval of multiple work orders so that the consultant can approve all work orders", "solution_summary": "Facilio agreed to develop a bulk approval mechanism for consultant/client-side approval workflows.Solution agreed:\n- Separate approval view to be provided.\n- Users can select and approve multiple Work Orders simultaneously.\n- Bulk action support limited to 50 Work Orders per operation.\n- Applicable only for Work Orders pending client approval.", "solution_discussed": "May 11:\n\n* During the discussion, Al Shalfa explained that the consultant/client team needs the ability to approve multiple Work Orders at once because of the large operational volume. \n* Facilio proposed implementing a dedicated approval view where users can select multiple Work Orders and perform bulk approvals. It was agreed that bulk approval would support up to 50 Work Orders per action to maintain performance and usability.", "delivery_status": "Completed", "tech_compliance": "AlShalfa to Review", "shalfa_comment": "DONE", "facilio_comment": "This is done", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}, {"sr": 27, "description": "Format building descriptions so that data is organized under certain headings.", "solution_summary": "Building description formatting requirement was completed.\nFacilio confirmed:\n- English and Arabic descriptions were updated in the Building Summary layout.\n- Layout formatting changes completed.\n- Additional layout visibility updates can be managed through page layout configuration.", "solution_discussed": "May 11:\n\nDuring the discussion, Al Shalfa confirmed that the Building Description formatting changes had already been completed. \nIt was demonstrated that Arabic and English descriptions are now visible properly within the Building Summary section.\n\n* The workflow behavior and evaluation logic were verified by the team and formally closed.(sr. no 6)", "delivery_status": "Completed", "tech_compliance": "DONE", "shalfa_comment": "DONE", "facilio_comment": "This is done", "status": "Completed", "priority": "P2", "pending_from": "Closed", "target_date": "", "inputs_due_date": "", "deliverable_by_date": "", "activity_log": []}];
+/* ===== APP ===== */
+// STABLE storage keys — do not bump these. New fields are migrated in-place on load.
+const STORAGE_KEY = "alshalfa_cafm_tracker";
+const SYNC_KEY = "alshalfa_cafm_sync";
+// Older versioned keys we still read from for one-time migration:
+const LEGACY_KEYS = [
+  "alshalfa_cafm_tracker_v5",
+  "alshalfa_cafm_tracker_v4",
+  "alshalfa_cafm_tracker_v3",
+  "alshalfa_cafm_tracker_v2",
+  "alshalfa_cafm_tracker_v1"
+];
+
+const STATUSES = ["Completed", "Awaiting Confirmation", "In Progress", "Awaiting Data", "Awaiting Inputs", "In Discussion", "Pending Review", "Sales Discussion", "Product Feature", "Not Feasible"];
+const PENDING_FROM_OPTIONS = [
+  "Closed", "Closed (Not Feasible)",
+  "Al Shalfa (Confirmation)", "Al Shalfa (Data)", "Al Shalfa (Review)", "Al Shalfa (Inputs)",
+  "Facilio (Build)", "Facilio (Sales/Scope)", "Facilio (Roadmap)",
+  "Joint Discussion"
+];
+const PRIORITY_OPTIONS = ["P1", "P2", "P3"];
+const STATUS_COLOR = {
+  "Completed": "#10b981",
+  "Awaiting Confirmation": "#34d399",
+  "In Progress": "#3b82f6",
+  "Awaiting Data": "#f59e0b",
+  "Awaiting Inputs": "#f59e0b",
+  "In Discussion": "#06b6d4",
+  "Pending Review": "#fbbf24",
+  "Sales Discussion": "#8b5cf6",
+  "Product Feature": "#ec4899",
+  "Not Feasible": "#9ca3af"
+};
+
+let state = loadState();
+let syncMeta = loadSync();
+let currentView = "dashboard";
+let editingId = null;
+let chartStatus = null;
+let kanbanFilter = "all";
+
+function migrateItem(it) {
+  // Ensure every expected field exists. Newly-added fields default to empty.
+  return {
+    sr: it.sr,
+    id: it.id || ("r" + it.sr),
+    description: it.description || "",
+    solution_summary: it.solution_summary || "",
+    solution_discussed: it.solution_discussed || "",
+    delivery_status: it.delivery_status || "",
+    tech_compliance: it.tech_compliance || "",
+    shalfa_comment: it.shalfa_comment || "",
+    facilio_comment: it.facilio_comment || "",
+    status: it.status || "Pending Review",
+    priority: it.priority || "P2",
+    pending_from: it.pending_from || "Facilio (Build)",
+    target_date: it.target_date || "",
+    inputs_due_date: it.inputs_due_date || "",
+    deliverable_by_date: it.deliverable_by_date || "",
+    golive_phase: it.golive_phase || "",
+    lead_time: it.lead_time || "",
+    input_needed: it.input_needed || "",
+    activity_log: Array.isArray(it.activity_log) ? it.activity_log : []
+  };
+}
+function migrateState(parsed) {
+  if (!parsed || !Array.isArray(parsed.items)) return null;
+  return { ...parsed, items: parsed.items.map(migrateItem), lastUpdate: parsed.lastUpdate || new Date().toISOString() };
+}
+function loadState() {
+  // 1) try the stable key
+  let raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      const m = migrateState(parsed);
+      if (m) return m;
+    } catch (e) { console.warn("Corrupt state in stable key, falling through", e); }
+  }
+  // 2) try legacy versioned keys (one-time migration on first load after upgrade)
+  for (const k of LEGACY_KEYS) {
+    const r = localStorage.getItem(k);
+    if (r) {
+      try {
+        const parsed = JSON.parse(r);
+        const m = migrateState(parsed);
+        if (m) {
+          console.log("Migrated data from legacy key:", k);
+          // copy forward immediately so future loads use the stable key
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(m));
+          return m;
+        }
+      } catch (e) {}
+    }
+  }
+  // 3) seed
+  const items = SEED_DATA.map(d => migrateItem({
+    ...d,
+    id: "r" + d.sr,
+    activity_log: d.activity_log && d.activity_log.length ? d.activity_log : [
+      { ts: "2026-05-04T00:00:00Z", src: "manual", msg: "Discussed on call (May 4)" },
+      { ts: "2026-05-11T00:00:00Z", src: "manual", msg: "Reviewed (May 11)" },
+      { ts: "2026-05-14T00:00:00Z", src: "email", msg: "Al Shalfa comment received: " + (d.shalfa_comment || "(none)").slice(0,80) },
+      { ts: "2026-05-20T00:00:00Z", src: "email", msg: "Facilio response: " + (d.facilio_comment || "(none)").slice(0,80) },
+    ]
+  }));
+  return { items, lastUpdate: new Date().toISOString() };
+}
+function saveState() {
+  state.lastUpdate = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function loadSync() {
+  const raw = localStorage.getItem(SYNC_KEY);
+  if (raw) { try { return JSON.parse(raw); } catch(e){} }
+  return { email: null, clari: null };
+}
+function saveSync() { localStorage.setItem(SYNC_KEY, JSON.stringify(syncMeta)); }
+
+/* ----- Helpers ----- */
+function statusClass(s) { return (s||"").replace(/\s+/g,"").replace("/",""); }
+function escapeHtml(s){ return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { year:"numeric", month:"short", day:"numeric" });
+}
+function fmtTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit" });
+}
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+/* ----- View switching ----- */
+document.querySelectorAll(".tab").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    currentView = b.dataset.view;
+    ["dashboard","golive","kanban","timeline","table"].forEach(v=>{
+      const el = document.getElementById("view-"+v);
+      if (el) el.classList.toggle("hidden", v!==currentView);
+    });
+    render();
+  });
+});
+
+/* ----- Render ----- */
+function render() {
+  if (currentView === "dashboard") renderDashboard();
+  if (currentView === "golive") renderGoLive();
+  if (currentView === "kanban") renderKanban();
+  if (currentView === "timeline") renderTimeline();
+  if (currentView === "table") renderTable();
+  renderSyncStatus();
+}
+
+function renderSyncStatus() {
+  const e = document.getElementById("email-status");
+  e.querySelector(".t").textContent = syncMeta.email ? fmtTime(syncMeta.email) : "never";
+  const c = document.getElementById("clari-status");
+  c.querySelector(".t").textContent = syncMeta.clari ? fmtTime(syncMeta.clari) : "never";
+}
+
+function statusKey(item) {
+  // unify in-progress variants
+  const s = item.status || "";
+  if (s.toLowerCase().includes("progress") || s.toLowerCase().includes("under process")) return "In Progress";
+  return s;
+}
+
+function renderDashboard() {
+  const items = state.items;
+  const counts = {};
+  items.forEach(i => {
+    const k = statusKey(i);
+    counts[k] = (counts[k]||0) + 1;
+  });
+
+  const total = items.length;
+  const completed = (counts["Completed"]||0);
+  const awaitingConf = (counts["Awaiting Confirmation"]||0);
+  const inprog = (counts["In Progress"]||0);
+  const awaitingData = (counts["Awaiting Data"]||0) + (counts["Awaiting Inputs"]||0);
+  const discussion = (counts["In Discussion"]||0) + (counts["Pending Review"]||0);
+  const sales = (counts["Sales Discussion"]||0) + (counts["Product Feature"]||0);
+  const notFeasible = (counts["Not Feasible"]||0);
+  const deliveredOrAlmost = completed + awaitingConf;
+  const pctDone = total ? Math.round(deliveredOrAlmost/total*100) : 0;
+
+  document.getElementById("kpi-grid").innerHTML = `
+    <div class="kpi info clickable" onclick="openDrill('all','All Tracked Items')"><div class="kpi-accent"></div><div class="label">Total Items</div><div class="value">${total}</div><div class="delta">Tracked requirements</div></div>
+    <div class="kpi ok clickable" onclick="openDrill('status:Completed|Awaiting Confirmation','Delivered &amp; Awaiting Confirmation')"><div class="kpi-accent"></div><div class="label">Delivered</div><div class="value">${deliveredOrAlmost}</div><div class="delta">${pctDone}% — incl. awaiting confirmation</div></div>
+    <div class="kpi info clickable" onclick="openDrill('status:In Progress','In Progress Items')"><div class="kpi-accent"></div><div class="label">In Progress</div><div class="value">${inprog}</div><div class="delta">Active Facilio build</div></div>
+    <div class="kpi warn clickable" onclick="openDrill('status:Awaiting Data|Awaiting Inputs','Items Awaiting Inputs')"><div class="kpi-accent"></div><div class="label">Awaiting Inputs</div><div class="value">${awaitingData}</div><div class="delta">Data / inputs needed</div></div>
+    <div class="kpi warn clickable" onclick="openDrill('status:In Discussion|Pending Review','Items In Discussion')"><div class="kpi-accent"></div><div class="label">In Discussion</div><div class="value">${discussion}</div><div class="delta">Approach being aligned</div></div>
+    <div class="kpi neutral clickable" onclick="openDrill('status:Sales Discussion|Product Feature|Not Feasible','Out of current scope')"><div class="kpi-accent"></div><div class="label">Out of Scope</div><div class="value">${sales+notFeasible}</div><div class="delta">Roadmap / not feasible / new scope</div></div>
+  `;
+
+  // Donut
+  const data = STATUSES.map(s => counts[s] || 0);
+  const colors = STATUSES.map(s => STATUS_COLOR[s] || "#9ca3af");
+  if (chartStatus) chartStatus.destroy();
+  const ctx = document.getElementById("chart-status").getContext("2d");
+  chartStatus = new Chart(ctx, {
+    type: "doughnut",
+    data: { labels: STATUSES, datasets: [{ data, backgroundColor: colors, borderWidth: 0, hoverOffset: 8 }] },
+    options: {
+      responsive:true, maintainAspectRatio:false, cutout:"66%",
+      plugins: {
+        legend: { position:"right", labels:{ font:{size:12}, boxWidth:12, padding:14 } },
+      }
+    }
+  });
+
+  // Pending-from bars
+  const pfCounts = {};
+  items.forEach(i => { pfCounts[i.pending_from] = (pfCounts[i.pending_from]||0)+1; });
+  const sorted = Object.entries(pfCounts).sort((a,b)=>b[1]-a[1]);
+  const maxV = Math.max(...sorted.map(s=>s[1]), 1);
+  document.getElementById("pending-from-list").innerHTML = sorted.map(([k,v])=>{
+    return `<div class="pending-row clickable" onclick="openDrill('pf:${escapeHtml(k).replace(/'/g,'&#39;')}','Items — Next Action: ${escapeHtml(k)}')">
+      <div class="who">${escapeHtml(k)}</div>
+      <div class="bar"><span style="width:${v/maxV*100}%"></span></div>
+      <div class="count">${v}</div>
+    </div>`;
+  }).join("");
+
+  // Go-Live snapshot (replaces the old Open Items card on the dashboard — Open Items lives on Go-Live Plan now)
+  renderGoLiveGlimpse();
+}
+
+function renderGoLiveGlimpse() {
+  const buckets = bucketForGoLive(state.items);
+  const cells = PHASES.map(p => {
+    const list = buckets[p.key];
+    let leadTimes = [];
+    if (p.key === "phase-2") {
+      leadTimes = list.map(i => (i.lead_time||"").trim()).filter(Boolean);
+    }
+    const ltMsg = (p.key === "phase-2") ?
+      (list.length === 0 ? "No items in this phase yet" :
+        (leadTimes.length ? `Typical lead time: ${escapeHtml(leadTimes[0])}` : "Live within stated lead time after inputs")) :
+      (p.key === "phase-1" ? "Reactive WO flow ready" :
+       p.key === "phase-3" ? "Delivered in 1–2 weeks" :
+       p.key === "phase-4" ? "Post go-live, non-blocking" :
+       "Out of scope / not supported");
+    return `<div class="gl-cell ${p.key}">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="gl-flag">P${p.n}</span>
+        <span class="gl-cnt">${list.length}</span>
+      </div>
+      <div class="gl-ttl">${escapeHtml(p.title)}</div>
+      <div class="gl-sub">${ltMsg}</div>
+    </div>`;
+  }).join("");
+  document.getElementById("golive-glimpse-body").innerHTML = `<div class="gl-strip">${cells}</div>`;
+}
+
+function commitmentLine(item) {
+  if (!item.inputs_due_date && !item.deliverable_by_date) return "";
+  const a = item.inputs_due_date ? fmtDate(item.inputs_due_date) : "?";
+  const b = item.deliverable_by_date ? fmtDate(item.deliverable_by_date) : "?";
+  return `<div style="margin-top:6px; padding:6px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; font-size:12px; color:#1e3a8a;">
+    <strong>Commitment:</strong> if inputs by <strong>${a}</strong> → deliverable by <strong>${b}</strong>
+  </div>`;
+}
+
+function itemRowHtml(item) {
+  return `<div class="timeline-item ${statusClass(statusKey(item))}" data-id="${item.id}" onclick="openModal('${item.id}')">
+    <div class="sr-tag">${item.sr}</div>
+    <div style="flex:1;">
+      <div style="font-weight:600; margin-bottom:6px; line-height:1.4;">${escapeHtml(item.description)}</div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span class="status-chip ${statusClass(statusKey(item))}"><span class="dot"></span>${escapeHtml(statusKey(item))}</span>
+        <span class="prio ${item.priority||"P3"}">${item.priority||"P3"}</span>
+        <span style="font-size:12px; color:var(--muted);">↳ Next action with: <strong style="color:var(--navy)">${escapeHtml(item.pending_from)}</strong></span>
+        ${item.target_date ? `<span style="font-size:12px; color:var(--muted);">📅 Target: ${fmtDate(item.target_date)}</span>` : ""}
+      </div>
+      ${commitmentLine(item)}
+    </div>
+  </div>`;
+}
+
+function renderKanban() {
+  const cols = ["In Progress", "Awaiting Data", "Awaiting Inputs", "In Discussion", "Pending Review", "Awaiting Confirmation", "Completed", "Sales Discussion", "Product Feature", "Not Feasible"];
+  const search = (document.getElementById("kanban-search").value || "").toLowerCase();
+  const filter = kanbanFilter;
+  const items = state.items.filter(i => {
+    if (search && !(i.description.toLowerCase().includes(search) || (i.solution_summary||"").toLowerCase().includes(search))) return false;
+    if (filter !== "all") {
+      const pf = (i.pending_from||"").toLowerCase();
+      if (filter === "Shalfa" && !pf.includes("shalfa")) return false;
+      if (filter === "Client" && !pf.includes("client") && !pf.includes("tbc")) return false;
+      if (filter === "Facilio" && !pf.includes("facilio")) return false;
+    }
+    return true;
+  });
+  const html = cols.map(col => {
+    const colItems = items.filter(i => statusKey(i) === col);
+    if (colItems.length === 0) return "";
+    return `<div class="kanban-col">
+      <div class="kanban-col-header"><h4>${col}</h4><span class="status-chip ${statusClass(col)}"><span class="dot"></span>${colItems.length}</span></div>
+      ${colItems.map(item => `
+        <div class="kanban-card" onclick="openModal('${item.id}')">
+          <div class="title">${escapeHtml(item.description)}</div>
+          <div class="meta">
+            <span class="sr">#${item.sr}</span>
+            <span class="prio ${item.priority||"P3"}">${item.priority||"P3"}</span>
+            <span style="color:var(--muted)">↳ ${escapeHtml(item.pending_from)}</span>
+          </div>
+          ${item.inputs_due_date || item.deliverable_by_date ? `<div style="margin-top:8px; font-size:11px; color:#1e3a8a; background:#eff6ff; padding:5px 8px; border-radius:6px; border:1px solid #bfdbfe;">
+            <strong>If inputs by</strong> ${item.inputs_due_date ? fmtDate(item.inputs_due_date) : "?"} <strong>→ deliver by</strong> ${item.deliverable_by_date ? fmtDate(item.deliverable_by_date) : "?"}
+          </div>` : ""}
+        </div>
+      `).join("")}
+    </div>`;
+  }).join("");
+  document.getElementById("kanban").innerHTML = html;
+}
+
+function renderTimeline() {
+  const ordering = ["In Progress", "Awaiting Data", "Awaiting Inputs", "In Discussion", "Pending Review", "Awaiting Confirmation", "Completed", "Sales Discussion", "Product Feature", "Not Feasible"];
+  const items = [...state.items].sort((a,b)=>{
+    const ai = ordering.indexOf(statusKey(a));
+    const bi = ordering.indexOf(statusKey(b));
+    if (ai !== bi) return ai - bi;
+    return a.sr - b.sr;
+  });
+  document.getElementById("timeline").innerHTML = items.map(item => itemRowHtml(item)).join("");
+}
+
+function renderTable() {
+  const q = (document.getElementById("table-search").value || "").toLowerCase();
+  const items = state.items.filter(i => {
+    if (!q) return true;
+    return (i.description+" "+i.solution_summary+" "+i.shalfa_comment+" "+i.facilio_comment).toLowerCase().includes(q);
+  });
+  document.getElementById("tbody").innerHTML = items.map(item => `
+    <tr onclick="openModal('${item.id}')">
+      <td><strong>${item.sr}</strong></td>
+      <td class="desc">
+        <div class="descp">${escapeHtml(item.description)}</div>
+        ${item.inputs_due_date || item.deliverable_by_date ? `<div style="margin-top:6px; font-size:11px; color:#1e3a8a; background:#eff6ff; padding:4px 8px; border-radius:6px; border:1px solid #bfdbfe; display:inline-block;"><strong>If inputs by</strong> ${item.inputs_due_date ? fmtDate(item.inputs_due_date) : "?"} <strong>→ deliverable by</strong> ${item.deliverable_by_date ? fmtDate(item.deliverable_by_date) : "?"}</div>` : ""}
+      </td>
+      <td><span class="status-chip ${statusClass(statusKey(item))}"><span class="dot"></span>${escapeHtml(statusKey(item))}</span></td>
+      <td><span class="prio ${item.priority||"P3"}">${item.priority||"P3"}</span></td>
+      <td style="font-size:12px; color:var(--navy); font-weight:600;">${escapeHtml(item.pending_from)}</td>
+      <td style="font-size:12px;">${item.target_date ? fmtDate(item.target_date) : '<span style="color:var(--muted)">—</span>'}</td>
+    </tr>
+  `).join("");
+}
+
+/* ----- Modal ----- */
+function openModal(id) {
+  const item = id === "__new__" ? newItemTemplate() : state.items.find(x=>x.id===id);
+  if (!item) return;
+  editingId = id;
+  document.getElementById("modal-title").textContent = id==="__new__" ? "Add New Requirement" : `#${item.sr} — Requirement Detail`;
+  document.getElementById("modal-body").innerHTML = renderModalBody(item, id==="__new__");
+  document.getElementById("modal-bg").classList.add("active");
+  document.getElementById("btn-delete").style.display = id==="__new__" ? "none" : "";
+}
+function closeModal() {
+  document.getElementById("modal-bg").classList.remove("active");
+  editingId = null;
+}
+function newItemTemplate() {
+  const nextSr = Math.max(0, ...state.items.map(i=>i.sr)) + 1;
+  return {
+    id: "__new__", sr: nextSr,
+    description: "", solution_summary: "", solution_discussed: "",
+    delivery_status: "", status: "Pending Review",
+    priority: "P2", pending_from: "Facilio (Build)",
+    shalfa_comment: "", facilio_comment: "",
+    target_date: "", inputs_due_date: "", deliverable_by_date: "",
+    golive_phase: "", lead_time: "", input_needed: "",
+    activity_log: []
+  };
+}
+function renderModalBody(item, isNew) {
+  const opts = (arr, val) => arr.map(o=>`<option value="${escapeHtml(o)}" ${o===val?"selected":""}>${escapeHtml(o)}</option>`).join("");
+  return `
+    <div class="grid-2">
+      <div class="field"><label>Sr. No.</label><input id="f-sr" type="number" value="${item.sr}" ${isNew?"":"readonly"}></div>
+      <div class="field"><label>Status</label>
+        <select id="f-status">${opts(STATUSES, statusKey(item))}</select>
+      </div>
+      <div class="field"><label>Priority</label>
+        <select id="f-prio">${opts(PRIORITY_OPTIONS, item.priority||"P2")}</select>
+      </div>
+      <div class="field"><label>Next action with</label>
+        <select id="f-pf">${opts(PENDING_FROM_OPTIONS, item.pending_from||"Facilio (Build)")}</select>
+      </div>
+      <div class="field"><label>Target completion date</label>
+        <input id="f-target" type="date" value="${item.target_date ? item.target_date.slice(0,10) : ""}">
+      </div>
+      <div class="field"><label>Original delivery status (Excel)</label>
+        <input id="f-deliv" type="text" value="${escapeHtml(item.delivery_status||"")}">
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <h4>Go-Live placement <span style="font-weight:400;color:var(--muted);">— controls which Phase column this item appears in on the Go-Live Plan</span></h4>
+      <div class="grid-2">
+        <div class="field"><label>Go-Live Phase</label>
+          <select id="f-phase">
+            <option value="" ${!item.golive_phase?"selected":""}>(Auto — based on status)</option>
+            <option value="phase-1" ${item.golive_phase==="phase-1"?"selected":""}>P1 — Go Live Now</option>
+            <option value="phase-2" ${item.golive_phase==="phase-2"?"selected":""}>P2 — Go Live on Inputs</option>
+            <option value="phase-3" ${item.golive_phase==="phase-3"?"selected":""}>P3 — Next Wave (1–2 weeks)</option>
+            <option value="phase-4" ${item.golive_phase==="phase-4"?"selected":""}>P4 — Post Go-Live Polish</option>
+            <option value="phase-5" ${item.golive_phase==="phase-5"?"selected":""}>P5 — Not Feasible</option>
+            <option value="hide" ${item.golive_phase==="hide"?"selected":""}>Hide from Go-Live Plan</option>
+          </select>
+        </div>
+        <div class="field"><label>Lead time (used for P2)</label>
+          <input id="f-leadtime" type="text" placeholder="e.g. 2 weeks, 10 days, 1 week" value="${escapeHtml(item.lead_time||"")}">
+        </div>
+      </div>
+      <div class="field"><label>Input needed from client (shown on P2 card)</label>
+        <input id="f-inputneeded" type="text" placeholder="e.g. PPM schedule data; sample WO print format" value="${escapeHtml(item.input_needed||"")}">
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <h4>Hard date commitment <span style="font-weight:400;color:var(--muted);">— optional: "if we get inputs by date X, we deliver by date Y"</span></h4>
+      <div class="grid-2">
+        <div class="field"><label>If inputs received by</label>
+          <input id="f-inputsdue" type="date" value="${item.inputs_due_date ? item.inputs_due_date.slice(0,10) : ""}">
+        </div>
+        <div class="field"><label>Then deliverable by</label>
+          <input id="f-delivby" type="date" value="${item.deliverable_by_date ? item.deliverable_by_date.slice(0,10) : ""}">
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Requirement description</label>
+      <textarea id="f-desc">${escapeHtml(item.description)}</textarea>
+    </div>
+
+    <div class="detail-section">
+      <h4>Solution summary <span style="font-weight:400;color:var(--muted);">(Facilio response)</span></h4>
+      <textarea id="f-soln" class="content" style="border:1px solid var(--line); width:100%; min-height:120px; padding:10px 12px; font-family:inherit; font-size:13px; border-radius:8px;">${escapeHtml(item.solution_summary)}</textarea>
+    </div>
+
+    <div class="detail-section">
+      <h4>Solution discussed</h4>
+      <textarea id="f-disc" class="content" style="border:1px solid var(--line); width:100%; min-height:80px; padding:10px 12px; font-family:inherit; font-size:13px; border-radius:8px;">${escapeHtml(item.solution_discussed)}</textarea>
+    </div>
+
+    <div class="grid-2">
+      <div class="detail-section">
+        <h4>Al Shalfa comment</h4>
+        <textarea id="f-scom" class="content" style="border:1px solid var(--line); width:100%; min-height:90px; padding:10px 12px; font-family:inherit; font-size:13px; border-radius:8px;">${escapeHtml(item.shalfa_comment)}</textarea>
+      </div>
+      <div class="detail-section">
+        <h4>Facilio comment</h4>
+        <textarea id="f-fcom" class="content" style="border:1px solid var(--line); width:100%; min-height:90px; padding:10px 12px; font-family:inherit; font-size:13px; border-radius:8px;">${escapeHtml(item.facilio_comment)}</textarea>
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <h4>Add note to activity log</h4>
+      <input id="f-newlog" type="text" placeholder="e.g. Confirmed approach with Hadi on call" style="width:100%; padding:9px 12px; border:1px solid var(--line); border-radius:8px; font-size:13px;">
+    </div>
+
+    <div class="detail-section">
+      <h4>Activity log <span style="font-weight:400;color:var(--muted);">(${item.activity_log.length} entries)</span></h4>
+      <div class="activity-log">
+        ${item.activity_log.length === 0 ? '<div style="color:var(--muted); font-size:12px;">No activity yet.</div>' :
+          [...item.activity_log].reverse().map(e => `
+            <div class="log-entry">
+              <span class="src ${e.src||"manual"}">${(e.src||"manual").toUpperCase()}</span>
+              ${escapeHtml(e.msg)}
+              <div class="time">${fmtTime(e.ts)}</div>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+
+function saveModal() {
+  const isNew = editingId === "__new__";
+  const it = isNew ? newItemTemplate() : state.items.find(x=>x.id===editingId);
+  const before = JSON.stringify(it);
+  it.sr = parseInt(document.getElementById("f-sr").value)||it.sr;
+  it.status = document.getElementById("f-status").value;
+  it.priority = document.getElementById("f-prio").value;
+  it.pending_from = document.getElementById("f-pf").value;
+  it.target_date = document.getElementById("f-target").value;
+  it.inputs_due_date = document.getElementById("f-inputsdue").value;
+  it.deliverable_by_date = document.getElementById("f-delivby").value;
+  it.golive_phase = document.getElementById("f-phase").value || "";
+  it.lead_time = document.getElementById("f-leadtime").value;
+  it.input_needed = document.getElementById("f-inputneeded").value;
+  it.delivery_status = document.getElementById("f-deliv").value;
+  it.description = document.getElementById("f-desc").value;
+  it.solution_summary = document.getElementById("f-soln").value;
+  it.solution_discussed = document.getElementById("f-disc").value;
+  it.shalfa_comment = document.getElementById("f-scom").value;
+  it.facilio_comment = document.getElementById("f-fcom").value;
+
+  const newNote = document.getElementById("f-newlog").value.trim();
+  if (newNote) {
+    it.activity_log.push({ ts: new Date().toISOString(), src: "manual", msg: newNote });
+  }
+
+  // Auto-log changes
+  const after = JSON.stringify(it);
+  if (!isNew && before !== after && !newNote) {
+    it.activity_log.push({ ts: new Date().toISOString(), src: "manual", msg: "Item updated" });
+  }
+
+  if (isNew) {
+    it.id = "r" + it.sr + "_" + Date.now();
+    state.items.push(it);
+    toast("Requirement added");
+  } else {
+    toast("Saved");
+  }
+  saveState();
+  closeModal();
+  render();
+}
+
+function deleteItem() {
+  if (editingId === "__new__") { closeModal(); return; }
+  if (!confirm("Delete this requirement? This cannot be undone.")) return;
+  state.items = state.items.filter(x => x.id !== editingId);
+  saveState();
+  closeModal();
+  render();
+  toast("Deleted");
+}
+
+document.getElementById("modal-close").addEventListener("click", closeModal);
+document.getElementById("btn-cancel").addEventListener("click", closeModal);
+document.getElementById("btn-save").addEventListener("click", saveModal);
+document.getElementById("btn-delete").addEventListener("click", deleteItem);
+document.getElementById("btn-add").addEventListener("click", ()=>openModal("__new__"));
+document.getElementById("modal-bg").addEventListener("click", (e)=>{ if (e.target.id==="modal-bg") closeModal(); });
+
+/* ----- Search / filter ----- */
+document.getElementById("kanban-search").addEventListener("input", renderKanban);
+document.getElementById("table-search").addEventListener("input", renderTable);
+document.querySelectorAll("#view-kanban .filter-pill").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    document.querySelectorAll("#view-kanban .filter-pill").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    kanbanFilter = b.dataset.pf;
+    renderKanban();
+  });
+});
+
+/* ----- Sync placeholders (mocked) ----- */
+document.getElementById("btn-sync-email").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-sync-email");
+  document.getElementById("email-status").classList.add("active");
+  btn.disabled = true;
+  await new Promise(r=>setTimeout(r,1100));
+  // Mock: append a sync log entry to random in-progress / pending items
+  const candidates = state.items.filter(i => statusKey(i) !== "Completed" && statusKey(i) !== "Not Feasible");
+  const pick = candidates[Math.floor(Math.random()*candidates.length)];
+  if (pick) {
+    pick.activity_log.push({
+      ts: new Date().toISOString(), src: "email",
+      msg: "Email sync: scanned Outlook for thread \"" + (pick.description.slice(0,40)) + "…\" — no new replies."
+    });
+  }
+  syncMeta.email = new Date().toISOString();
+  saveSync(); saveState();
+  document.getElementById("email-status").classList.remove("active");
+  btn.disabled = false;
+  toast("Email sync complete (placeholder)");
+  render();
+});
+document.getElementById("btn-sync-clari").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-sync-clari");
+  document.getElementById("clari-status").classList.add("active");
+  btn.disabled = true;
+  await new Promise(r=>setTimeout(r,1100));
+  const candidates = state.items.filter(i => statusKey(i) !== "Completed" && statusKey(i) !== "Not Feasible");
+  const pick = candidates[Math.floor(Math.random()*candidates.length)];
+  if (pick) {
+    pick.activity_log.push({
+      ts: new Date().toISOString(), src: "clari",
+      msg: "Clari sync: checked recent calls — last mention found in a TBC sync call."
+    });
+  }
+  syncMeta.clari = new Date().toISOString();
+  saveSync(); saveState();
+  document.getElementById("clari-status").classList.remove("active");
+  btn.disabled = false;
+  toast("Clari sync complete (placeholder)");
+  render();
+});
+
+/* ----- Export ----- */
+document.getElementById("btn-export-xlsx").addEventListener("click", () => {
+  const rows = state.items.map(i => ({
+    "Sr.": i.sr,
+    "Description": i.description,
+    "Status": statusKey(i),
+    "Priority": i.priority,
+    "Next Action With": i.pending_from,
+    "Target Date": i.target_date,
+    "If Inputs By": i.inputs_due_date,
+    "Then Deliverable By": i.deliverable_by_date,
+    "Solution Summary": i.solution_summary,
+    "Solution Discussed": i.solution_discussed,
+    "Al Shalfa Comment": i.shalfa_comment,
+    "Facilio Comment": i.facilio_comment,
+    "Activity Log": i.activity_log.map(e => `[${fmtTime(e.ts)}] (${e.src}) ${e.msg}`).join(" \n")
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Requirements");
+  XLSX.writeFile(wb, "AlShalfa_CAFM_Tracker.xlsx");
+});
+document.getElementById("btn-export-json").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "AlShalfa_CAFM_Tracker.json";
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 100);
+});
+document.getElementById("btn-import-json").addEventListener("click", ()=>document.getElementById("file-import").click());
+document.getElementById("file-import").addEventListener("change", (e)=>{
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      if (parsed && Array.isArray(parsed.items)) {
+        state = parsed;
+        saveState();
+        render();
+        toast("Imported "+parsed.items.length+" items");
+      } else { alert("Invalid file."); }
+    } catch(e) { alert("Could not parse JSON: "+e.message); }
+  };
+  r.readAsText(f);
+});
+
+/* ----- Menu (reset) ----- */
+document.getElementById("btn-menu").addEventListener("click", () => {
+  if (confirm("Reset to original Excel data? All edits in this browser will be lost.")) {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(SYNC_KEY);
+    state = loadState();
+    syncMeta = loadSync();
+    render();
+    toast("Reset to original data");
+  }
+});
+
+/* ----- Drill-down ----- */
+function openDrill(filter, title) {
+  let matches;
+  if (filter === "all") {
+    matches = state.items.slice();
+  } else if (filter.startsWith("status:")) {
+    const allowed = filter.slice("status:".length).split("|").map(s=>s.trim().toLowerCase());
+    matches = state.items.filter(i => {
+      const sk = statusKey(i).toLowerCase();
+      return allowed.some(a => sk === a || sk.includes(a));
+    });
+  } else if (filter.startsWith("pf:")) {
+    const key = filter.slice("pf:".length).trim();
+    matches = state.items.filter(i => i.pending_from === key);
+  } else {
+    matches = [];
+  }
+  // sort: P1 first, then sr
+  matches.sort((a,b)=>{
+    const p = (a.priority||"P3").localeCompare(b.priority||"P3");
+    if (p) return p;
+    return a.sr - b.sr;
+  });
+  document.getElementById("drill-title").textContent = title + ` (${matches.length})`;
+  document.getElementById("drill-body").innerHTML = matches.length === 0 ?
+    `<div class="empty-state">No matching items.</div>` :
+    matches.map(item => `
+      <div class="timeline-item ${statusClass(statusKey(item))}" onclick="closeDrill(); openModal('${item.id}')">
+        <div class="sr-tag">${item.sr}</div>
+        <div style="flex:1;">
+          <div style="font-weight:600; margin-bottom:6px; line-height:1.4;">${escapeHtml(item.description)}</div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span class="status-chip ${statusClass(statusKey(item))}"><span class="dot"></span>${escapeHtml(statusKey(item))}</span>
+            <span class="prio ${item.priority||"P3"}">${item.priority||"P3"}</span>
+            <span style="font-size:12px; color:var(--muted);">↳ ${escapeHtml(item.pending_from)}</span>
+          </div>
+          ${commitmentLine(item)}
+        </div>
+      </div>
+    `).join("");
+  document.getElementById("drill-bg").classList.add("active");
+}
+function closeDrill() { document.getElementById("drill-bg").classList.remove("active"); }
+document.getElementById("drill-close").addEventListener("click", closeDrill);
+document.getElementById("drill-cancel").addEventListener("click", closeDrill);
+document.getElementById("drill-bg").addEventListener("click", (e)=>{ if (e.target.id==="drill-bg") closeDrill(); });
+
+/* ===== AUTH ===== */
+const FACILIO_USERS = {
+  "facilio":  { password: "Facilio@2026",  role: "editor", display: "Facilio Team", avatar: "F" }
+};
+const SESSION_KEY = "alshalfa_cafm_session_v3";
+const CLIENT_USERS_KEY = "alshalfa_cafm_client_users_v1";
+let currentUser = null;
+
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch(e){ return null; }
+}
+function setSession(u) { localStorage.setItem(SESSION_KEY, JSON.stringify(u)); }
+function clearSession() { localStorage.removeItem(SESSION_KEY); }
+
+function getClientUsers() {
+  try {
+    const raw = localStorage.getItem(CLIENT_USERS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e){}
+  // seed with example
+  return [
+    { name: "Hadi (Al Shalfa)",  email: "hadi@alshalfa.com" },
+    { name: "TBC Qassim Team",   email: "tbc@qassim.gov.sa" }
+  ];
+}
+function setClientUsers(arr) { localStorage.setItem(CLIENT_USERS_KEY, JSON.stringify(arr)); }
+function findClientUser(email) {
+  const e = (email||"").trim().toLowerCase();
+  return getClientUsers().find(u => u.email.toLowerCase() === e) || null;
+}
+
+function applyRole() {
+  document.body.classList.toggle("viewer-mode", currentUser && currentUser.role === "viewer");
+  if (currentUser) {
+    document.getElementById("user-badge").style.display = "inline-flex";
+    document.getElementById("user-avatar").textContent = currentUser.avatar;
+    document.getElementById("user-name").textContent = currentUser.display;
+    document.getElementById("user-role").textContent = currentUser.role === "editor" ? "Facilio · Edit" : "Client · View";
+  } else {
+    document.getElementById("user-badge").style.display = "none";
+  }
+}
+function isEditor() { return currentUser && currentUser.role === "editor"; }
+
+// Tab switch in login overlay
+function setLoginMode(mode) {
+  const isClient = mode === "client";
+  document.getElementById("login-mode-client").style.display = isClient ? "" : "none";
+  document.getElementById("login-mode-facilio").style.display = isClient ? "none" : "";
+  const lc = document.getElementById("lt-client");
+  const lf = document.getElementById("lt-facilio");
+  if (isClient) {
+    lc.style.background = "#fff"; lc.style.color = "var(--brand)";
+    lf.style.background = "transparent"; lf.style.color = "var(--muted)";
+  } else {
+    lf.style.background = "#fff"; lf.style.color = "var(--brand)";
+    lc.style.background = "transparent"; lc.style.color = "var(--muted)";
+  }
+  document.getElementById("login-err").classList.remove("show");
+}
+document.getElementById("lt-client").addEventListener("click", ()=>setLoginMode("client"));
+document.getElementById("lt-facilio").addEventListener("click", ()=>setLoginMode("facilio"));
+
+function doClientLogin() {
+  const email = (document.getElementById("login-email").value || "").trim();
+  if (!email) { document.getElementById("login-err").textContent = "Please enter your email"; document.getElementById("login-err").classList.add("show"); return; }
+  const u = findClientUser(email);
+  if (!u) {
+    document.getElementById("login-err").textContent = "This email is not authorised. Please ask the Facilio team to add you.";
+    document.getElementById("login-err").classList.add("show");
+    return;
+  }
+  currentUser = { username: email.toLowerCase(), role: "viewer", display: u.name || email, avatar: (u.name||email).slice(0,1).toUpperCase() };
+  setSession(currentUser);
+  document.getElementById("login-overlay").style.display = "none";
+  applyRole();
+  render();
+}
+function doFacilioLogin() {
+  const uname = (document.getElementById("login-user").value || "").trim().toLowerCase();
+  const pass = document.getElementById("login-pass").value || "";
+  const def = FACILIO_USERS[uname];
+  if (!def || def.password !== pass) {
+    document.getElementById("login-err").textContent = "Invalid username or password";
+    document.getElementById("login-err").classList.add("show");
+    return;
+  }
+  currentUser = { username: uname, role: def.role, display: def.display, avatar: def.avatar };
+  setSession(currentUser);
+  document.getElementById("login-overlay").style.display = "none";
+  applyRole();
+  render();
+}
+function doLogout() {
+  clearSession();
+  currentUser = null;
+  document.getElementById("login-overlay").style.display = "flex";
+  document.getElementById("login-user").value = "";
+  document.getElementById("login-pass").value = "";
+  document.getElementById("login-email").value = "";
+  document.getElementById("login-err").classList.remove("show");
+  setLoginMode("client");
+  applyRole();
+}
+document.getElementById("login-btn-client").addEventListener("click", doClientLogin);
+document.getElementById("login-btn-facilio").addEventListener("click", doFacilioLogin);
+document.getElementById("login-email").addEventListener("keydown", e=>{ if (e.key==="Enter") doClientLogin(); });
+document.getElementById("login-pass").addEventListener("keydown", e=>{ if (e.key==="Enter") doFacilioLogin(); });
+document.getElementById("login-user").addEventListener("keydown", e=>{ if (e.key==="Enter") doFacilioLogin(); });
+document.getElementById("btn-logout").addEventListener("click", doLogout);
+
+/* ----- Client Users management ----- */
+function renderClientUsers() {
+  const arr = getClientUsers();
+  const html = arr.length === 0 ? `<div class="empty-state" style="padding:30px;">No client users added yet.</div>` :
+    `<table style="margin-top:6px;"><thead><tr><th>Name</th><th>Email</th><th style="width:80px"></th></tr></thead><tbody>
+      ${arr.map((u,i)=>`<tr><td style="font-weight:600; color: var(--navy);">${escapeHtml(u.name)}</td><td>${escapeHtml(u.email)}</td><td><button class="btn danger" onclick="removeClientUser(${i})" style="padding:4px 10px; font-size:11px;">Remove</button></td></tr>`).join("")}
+    </tbody></table>`;
+  document.getElementById("users-list").innerHTML = html;
+}
+function addClientUser() {
+  const name = document.getElementById("new-user-name").value.trim();
+  const email = document.getElementById("new-user-email").value.trim();
+  if (!name || !email) { alert("Please enter both name and email."); return; }
+  if (!/^\S+@\S+\.\S+$/.test(email)) { alert("Please enter a valid email address."); return; }
+  const arr = getClientUsers();
+  if (arr.find(u=>u.email.toLowerCase()===email.toLowerCase())) { alert("This email is already in the list."); return; }
+  arr.push({ name, email });
+  setClientUsers(arr);
+  document.getElementById("new-user-name").value = "";
+  document.getElementById("new-user-email").value = "";
+  renderClientUsers();
+  toast("Client user added");
+}
+function removeClientUser(i) {
+  const arr = getClientUsers();
+  if (!confirm("Remove " + (arr[i].name||arr[i].email) + " from authorised users?")) return;
+  arr.splice(i, 1);
+  setClientUsers(arr);
+  renderClientUsers();
+}
+window.removeClientUser = removeClientUser;
+function openUsers() { renderClientUsers(); document.getElementById("users-bg").classList.add("active"); }
+function closeUsers() { document.getElementById("users-bg").classList.remove("active"); }
+document.getElementById("btn-users").addEventListener("click", openUsers);
+document.getElementById("users-close").addEventListener("click", closeUsers);
+document.getElementById("users-cancel").addEventListener("click", closeUsers);
+document.getElementById("add-user-btn").addEventListener("click", addClientUser);
+document.getElementById("users-bg").addEventListener("click", e=>{ if(e.target.id==="users-bg") closeUsers(); });
+
+/* ===== GO-LIVE PLAN ===== */
+const PHASES = [
+  {
+    n: 1, key: "phase-1", title: "Go Live Now",
+    sub: "Ready to deploy with no further inputs",
+    trigger: "Reactive work-order flow is live-ready. Client can start raising and managing service tickets immediately."
+  },
+  {
+    n: 2, key: "phase-2", title: "Go Live on Inputs",
+    sub: "Goes live within the stated lead time once Al Shalfa shares the listed inputs",
+    trigger: "Each item shows the input required from Al Shalfa and the lead time to go live counted from the date the input is received."
+  },
+  {
+    n: 3, key: "phase-3", title: "Next Wave (1–2 weeks)",
+    sub: "Facilio will build / configure once approach is approved",
+    trigger: "Facilio can deliver these within 1–2 weeks once Al Shalfa confirms the agreed approach."
+  },
+  {
+    n: 4, key: "phase-4", title: "Post Go-Live Polish",
+    sub: "Nice-to-have / cosmetic / non-blocking",
+    trigger: "Beautification & non-essential refinements. Will not block production go-live."
+  },
+  {
+    n: 5, key: "phase-5", title: "Not Feasible",
+    sub: "Out of scope or not supported by the platform",
+    trigger: "Cannot be delivered as-is on the current platform. Where applicable, alternative approaches or future-scope options are noted on each item."
+  }
+];
+
+// Bucketing rules:
+//  Items waiting on Al Shalfa to provide data/inputs land in Phase 2 by default — they go live
+//  X time after we receive the inputs. Editor can override per item.
+function defaultPhase(item) {
+  if (item.golive_phase) return item.golive_phase;
+  const status = statusKey(item);
+  const pf = (item.pending_from || "").toLowerCase();
+  if (status === "Not Feasible") return "phase-5";
+  if (status === "Completed" || status === "Awaiting Confirmation") return "phase-1";
+  if (status === "Awaiting Data" || status === "Awaiting Inputs" || status === "Pending Review") return "phase-2";
+  if (pf.includes("al shalfa")) return "phase-2";
+  if (status === "In Discussion" || status === "In Progress") return "phase-3";
+  if (status === "Product Feature" || status === "Sales Discussion") return "phase-4";
+  return "phase-3";
+}
+
+// Default lead-time message per status (used when item.lead_time is blank)
+function defaultLeadTime(item) {
+  const status = statusKey(item);
+  if (status === "Awaiting Confirmation") return "Live immediately on confirmation";
+  if (status === "Pending Review") return "1 week from approach approval";
+  if (status === "Awaiting Data" || status === "Awaiting Inputs") return "1–2 weeks from receiving data";
+  return "1–2 weeks from receiving inputs";
+}
+
+function phaseOf(item) { return item.golive_phase || defaultPhase(item); }
+function phaseTagFor(item) {
+  const p = phaseOf(item);
+  const meta = PHASES.find(x=>x.key===p);
+  return meta ? `<span class="phase-tag ${p}">Phase ${meta.n}</span>` : "";
+}
+
+function bucketForGoLive(items) {
+  const buckets = { "phase-1":[], "phase-2":[], "phase-3":[], "phase-4":[], "phase-5":[] };
+  items.forEach(i => {
+    if (i.golive_phase === "hide") return; // explicitly hidden
+    const p = i.golive_phase || defaultPhase(i);
+    (buckets[p] || buckets["phase-3"]).push(i);
+  });
+  Object.values(buckets).forEach(arr => arr.sort((a,b)=>a.sr-b.sr));
+  return buckets;
+}
+
+function renderGoLive() {
+  const items = state.items;
+  const buckets = bucketForGoLive(items);
+
+  document.getElementById("phase-grid").innerHTML = PHASES.map(p => {
+    const list = buckets[p.key];
+    return `<div class="phase ${p.key}">
+      <div class="ph-head">
+        <div class="ph-num">P${p.n}</div>
+        <span class="status-chip">${list.length} items</span>
+      </div>
+      <h3>${escapeHtml(p.title)}</h3>
+      <div class="ph-sub">${escapeHtml(p.sub)}</div>
+      <div class="ph-trigger">${escapeHtml(p.trigger)}</div>
+      <div class="ph-items">
+        ${list.length === 0 ? `<div class="ph-empty">— No items in this phase —</div>` :
+          list.map(item => {
+            const lt = (item.lead_time || "").trim() || defaultLeadTime(item);
+            const commit = (item.inputs_due_date || item.deliverable_by_date) ?
+              `<div class="ph-pill ph-pill-blue"><strong>If inputs by</strong> ${item.inputs_due_date ? fmtDate(item.inputs_due_date) : "?"} <strong>→ live by</strong> ${item.deliverable_by_date ? fmtDate(item.deliverable_by_date) : "?"}</div>` : "";
+            const leadBadge = (p.key === "phase-2") ?
+              `<div class="ph-pill ph-pill-amber"><strong>Live in ${escapeHtml(lt)}</strong> from the day data is received</div>` : "";
+            const readyBadge = (p.key === "phase-1") ?
+              `<div class="ph-pill ph-pill-green"><strong>✓ Ready</strong> — can be enabled immediately</div>` : "";
+            const nextBadge = (p.key === "phase-3") ?
+              `<div class="ph-pill ph-pill-violet"><strong>Build in ${escapeHtml(lt)}</strong> once approach is approved</div>` : "";
+            const notFeasibleBadge = (p.key === "phase-5") ?
+              `<div class="ph-pill ph-pill-red"><strong>Not feasible</strong> on current platform${item.facilio_comment && /alternative|customisation|integration|separate scope/i.test(item.facilio_comment) ? " — alternative noted on item" : ""}</div>` : "";
+            const needBadge = (p.key === "phase-2" && item.input_needed) ?
+              `<div class="ph-pill ph-pill-amber-soft"><strong>Input needed:</strong> ${escapeHtml(item.input_needed)}</div>` : "";
+            return `<div class="ph-item ${p.key}" onclick="openModal('${item.id}')">
+              <div class="ph-sr">#${item.sr}</div>
+              <div class="ph-txt">
+                ${escapeHtml(item.description.length > 110 ? item.description.slice(0,110)+"…" : item.description)}
+                <div style="margin-top:4px; font-size:11px; color: var(--muted);">↳ ${escapeHtml(item.pending_from)}</div>
+                ${readyBadge}
+                ${needBadge}
+                ${leadBadge}
+                ${nextBadge}
+                ${notFeasibleBadge}
+                ${commit}
+              </div>
+            </div>`;
+          }).join("")}
+      </div>
+    </div>`;
+  }).join("");
+
+  // Open items list below the phase grid (moved here from Exec Dashboard)
+  const open = state.items.filter(i => {
+    const sk = statusKey(i);
+    return sk !== "Completed" && sk !== "Not Feasible";
+  }).sort((a,b) => (a.priority||"P3").localeCompare(b.priority||"P3"));
+  document.getElementById("golive-open-list").innerHTML = open.length === 0 ?
+    `<div class="empty-state">All clear</div>` :
+    open.map(item => itemRowHtml(item)).join("");
+}
+
+/* ===== Viewer-mode gating ===== */
+const _origOpenModal = openModal;
+openModal = function(id) {
+  _origOpenModal(id);
+  // After modal opens, if viewer, disable all inputs/textareas/selects in modal-body, hide save/delete
+  if (currentUser && currentUser.role === "viewer") {
+    setTimeout(() => {
+      document.querySelectorAll("#modal-body input, #modal-body select, #modal-body textarea").forEach(el => {
+        el.disabled = true;
+        el.style.background = "#F8FAFC";
+        el.style.cursor = "default";
+      });
+      document.getElementById("btn-save").style.display = "none";
+      document.getElementById("btn-delete").style.display = "none";
+      document.getElementById("btn-cancel").textContent = "Close";
+    }, 30);
+  } else {
+    document.getElementById("btn-save").style.display = "";
+    document.getElementById("btn-cancel").textContent = "Cancel";
+  }
+};
+window.openModal = openModal;
+
+/* ===== Boot ===== */
+const sess = getSession();
+let sessionValid = false;
+if (sess) {
+  if (sess.role === "editor" && FACILIO_USERS[sess.username]) sessionValid = true;
+  if (sess.role === "viewer" && findClientUser(sess.username)) sessionValid = true;
+}
+if (sessionValid) {
+  currentUser = sess;
+  document.getElementById("login-overlay").style.display = "none";
+  applyRole();
+} else {
+  applyRole();
+  setLoginMode("client");
+}
+window.openDrill = openDrill;
+window.closeDrill = closeDrill;
+window.doLogout = doLogout;
+render();
+</script>
+</body>
+</html>
